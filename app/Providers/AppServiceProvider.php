@@ -15,6 +15,11 @@ class AppServiceProvider extends ServiceProvider
     // Settings saved in the admin take the place of the files' defaults.
     public function boot(): void
     {
+        // Firewalls activating: 20 tries a minute from one address, 200 an hour.
+        \Illuminate\Support\Facades\RateLimiter::for('activate', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(20)->by('act-m|'.$r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(200)->by('act-h|'.$r->ip()),
+        ]);
         // Dates and times in the admin follow System > General > Region and display.
         $fmt = fn (string $key, string $def) => rescue(fn () => Setting::get($key, $def), $def, false);
         foreach ([\Illuminate\Support\Carbon::class, \Carbon\CarbonImmutable::class] as $c) {

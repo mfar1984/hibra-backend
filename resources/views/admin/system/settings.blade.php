@@ -83,4 +83,14 @@
     </table>
 </section>
 @endif
+@if ($page === 'general' && $tab === 'api')
+<section class="keys-sec">
+    <h3 class="set-h">Licence signing<small>Answers to firewall activations are signed, so a firewall can check its licence without the internet.</small></h3>
+    @if ($pub = \App\Support\LicenceSigner::publicKey())
+        <div class="flash ok inset">Public key, built into the firewalls: <code class="key" id="licence-pub">{{ $pub }}</code> <button type="button" class="ghost sm" data-copy="licence-pub">Copy</button></div>
+    @else
+        <div class="flash warn inset">There is no signing key yet, so firewalls cannot activate. On the server, in the portal's folder, run <code>php artisan licence:keys</code> once{{ function_exists('sodium_crypto_sign_detached') ? '' : ', after turning on PHP\'s sodium extension' }}.</div>
+    @endif
+</section>
+@endif
 @endsection
