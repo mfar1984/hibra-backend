@@ -44,7 +44,23 @@ class ResourceTest extends TestCase
         }
     }
 
-    public function test_viewer_sees_but_cannot_add(): void
+    public function test_every_page_opens_with_rows_in_it(): void
+    {
+        $p = Partner::create(['name' => 'Row Partner', 'tier' => 'gold', 'status' => 'active']);
+        $o = \App\Models\Organisation::create(['name' => 'Row Org', 'state' => 'Sarawak', 'partner_id' => $p->id]);
+        \App\Models\Contact::create(['name' => 'Row Contact', 'organisation_id' => $o->id]);
+        $l = Licence::create(['key' => 'HBR-ROWS-ROWS-ROWS-ROWS', 'months' => 12, 'organisation_id' => $o->id, 'partner_id' => $p->id]);
+        Firewall::create(['uid' => 'fw-rows', 'hostname' => 'rows', 'organisation_id' => $o->id, 'licence_id' => $l->id, 'last_seen_at' => now()->subDays(9)]);
+        Firewall::create(['uid' => 'fw-rows-trial', 'hostname' => 'trial', 'trial_ends_at' => now()->addDays(5)]);
+
+        $su = $this->as('Super Admin');
+        foreach (Resources::all() as $slug => $r) {
+            $su->get($this->url($slug))->assertOk();
+        }
+        $su->get($this->url('organisations'))->assertSee('Sarawak');
+    }
+
+        public function test_viewer_sees_but_cannot_add(): void
     {
         $v = $this->as('Viewer');
         $v->get($this->url('partners'))->assertOk()->assertDontSee('Add partner');

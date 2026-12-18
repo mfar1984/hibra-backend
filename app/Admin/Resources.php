@@ -344,7 +344,7 @@ class Resources
     public static function value($row, string $key): mixed
     {
         return match ($key) {
-            'state' => $row->checkState(),
+            'state' => method_exists($row, 'checkState') ? $row->checkState() : data_get($row, 'state'),
             'licence_state' => $row->licence_id ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
             'earned' => $row instanceof Models\Partner ? \App\Support\PartnerLevels::earned($row)['level'] : null,
