@@ -179,4 +179,17 @@ class ActivationApiTest extends TestCase
         $c = $this->verify($this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-renew-0001'])->assertOk()->json());
         $this->assertSame($l->fresh()->ends_on->toDateString(), $c['ends_on']);
     }
+
+    public function test_a_firewall_that_turns_the_daily_check_off_shows_as_private(): void
+    {
+        $l = Licence::create(['key' => 'HBR-PRIV-PRIV-PRIV-PRIV', 'months' => 12]);
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-private-01', 'daily' => false])->assertOk();
+        $fw = Firewall::where('uid', 'fw-private-01')->first();
+        $fw->forceFill(['last_seen_at' => now()->subDays(60)])->save();
+        $this->assertSame('private', $fw->fresh()->checkState());
+        $this->assertTrue(Activation::where('reason', 'like', '%private%')->exists());
+
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-private-01', 'daily' => true])->assertOk();
+        $this->assertNull($fw->fresh()->private_since);
+    }
 }

@@ -39,8 +39,9 @@ class ResourceController extends Controller
                     'offline' => $q->where(fn ($w) => $w->whereNull('last_seen_at')->orWhere('last_seen_at', '<', now()->subMinutes(15))),
                     'trial' => $q->whereNull('licence_id')->where('trial_ends_at', '>', now()),
                     'licensed' => $q->whereNotNull('licence_id'),
-                    'quiet' => $q->whereBetween('last_seen_at', [now()->subDays(30), now()->subDays(7)]),
-                    'gone' => $q->where('last_seen_at', '<', now()->subDays(30)),
+                    'quiet' => $q->whereNull('private_since')->whereBetween('last_seen_at', [now()->subDays(30), now()->subDays(7)]),
+                    'gone' => $q->whereNull('private_since')->where('last_seen_at', '<', now()->subDays(30)),
+                    'private' => $q->whereNotNull('private_since'),
                     'copy' => $q->whereNotNull('copy_suspected_at'),
                 };
             } elseif ($slug === 'licences' && $col === 'status' && $v === 'ending') {

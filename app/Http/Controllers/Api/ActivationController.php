@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\DB;
 // A key stays with the firewall it was first activated on. The same hardware installed
 // afresh (a new id, the same fingerprint) takes its key along by itself; other hardware is
 // refused. The same id seen on other hardware is marked as possibly copied for the team to
-// look into; nothing is cut off. Daily checks only move "last seen"; what changes something
+// look into; nothing is cut off. A firewall can say it stops the daily check (privacy): it is
+// then shown as private, not as quiet. Daily checks only move "last seen"; what changes something
 // is kept under Firewalls > Activations > History.
 class ActivationController extends Controller
 {
@@ -42,6 +43,7 @@ class ActivationController extends Controller
             'version' => ['nullable', 'string', 'max:40'],
             'fingerprint' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
             'public_name' => ['nullable', 'boolean'],
+            'daily' => ['nullable', 'boolean'],
         ]);
         $key = strtoupper(trim((string) ($data['key'] ?? '')));
 
@@ -91,7 +93,8 @@ class ActivationController extends Controller
         $newHere = $firewall->licence_id !== $licence->id;
         $firewall->update(['licence_id' => $licence->id, 'organisation_id' => $licence->organisation_id ?? $firewall->organisation_id]);
         if ($first || $newHere || $changed) {
-            $this->log($request, $data, $key, $firewall, 'activated', $first ? 'First activation' : ($newHere ? 'Activated on this firewall' : $changed));
+            $why = $first ? 'First activation' : ($newHere ? 'Activated on this firewall' : null);
+            $this->log($request, $data, $key, $firewall, 'activated', implode('. ', array_filter([$why, $changed])));
         }
 
         return response()->json(['result' => 'activated'] + LicenceSigner::sign([
@@ -111,7 +114,7 @@ class ActivationController extends Controller
             $firewall->update(['trial_ends_at' => now()->addDays(self::TRIAL_DAYS)]);
         }
         if ($new || $changed) {
-            $this->log($request, $data, null, $firewall, 'trial', $new ? 'Trial started' : $changed);
+            $this->log($request, $data, null, $firewall, 'trial', implode('. ', array_filter([$new ? 'Trial started' : null, $changed])));
         }
 
         return response()->json(['result' => 'trial'] + LicenceSigner::sign([
@@ -136,6 +139,15 @@ class ActivationController extends Controller
                 $f->copy_suspected_at ??= now();
             }
             $f->last_fingerprint = $fp;
+        }
+        if (array_key_exists('daily', $data) && $data['daily'] !== null) {
+            if (! $data['daily'] && ! $f->private_since) {
+                $f->private_since = now();
+                $changed ??= 'Daily check turned off on the firewall (private)';
+            } elseif ($data['daily'] && $f->private_since) {
+                $f->private_since = null;
+                $changed ??= 'Daily check turned on again';
+            }
         }
         $f->fill(array_filter([
             'hostname' => $data['hostname'] ?? null, 'model' => $data['model'] ?? null, 'version' => $data['version'] ?? null,
