@@ -1,5 +1,21 @@
-// HibraOS admin: menu on small screens, confirmations,
+// HibraOS admin: sidebar sections (open unless closed by hand), menu on small screens, confirmations,
 // copy buttons and filters that apply when chosen. No inline scripts (CSP).
+const shut = new Set(JSON.parse(localStorage.getItem('admin.closed') || '[]'));
+document.querySelectorAll('.grp[data-grp]').forEach((g) => {
+    const set = (open) => {
+        g.classList.toggle('open', open);
+        g.setAttribute('aria-expanded', String(open));
+        g.nextElementSibling.hidden = !open;
+    };
+    // The section of the page you are on always shows.
+    if (shut.has(g.dataset.grp) && !g.nextElementSibling.querySelector('.on')) set(false);
+    g.addEventListener('click', () => {
+        const open = !g.classList.contains('open');
+        set(open);
+        open ? shut.delete(g.dataset.grp) : shut.add(g.dataset.grp);
+        localStorage.setItem('admin.closed', JSON.stringify([...shut]));
+    });
+});
 const burger = document.getElementById('burger');
 if (burger) {
     burger.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.toggle('nav-open'); });
