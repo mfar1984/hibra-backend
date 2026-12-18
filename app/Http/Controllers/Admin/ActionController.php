@@ -60,6 +60,7 @@ class ActionController extends Controller
         $partner = Partner::create([
             'name' => $application->company, 'contact_name' => $application->contact_name, 'email' => $application->email,
             'phone' => $application->phone, 'country' => $application->country, 'website' => $application->website,
+            'state' => $application->state, 'city' => $application->city,
             'tier' => 'registered', 'status' => 'active', 'listed' => false,
         ]);
         $application->forceFill(['status' => 'approved', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'partner_id' => $partner->id])->save();

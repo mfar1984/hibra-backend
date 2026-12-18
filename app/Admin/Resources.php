@@ -199,7 +199,8 @@ class Resources
                 'with' => ['reviewer'], 'order' => ['id', 'desc'], 'search' => ['company', 'contact_name', 'email'],
                 'filters' => ['status' => ['label' => 'Status', 'options' => ['new' => 'Waiting', 'approved' => 'Approved', 'rejected' => 'Turned down']]],
                 'columns' => [
-                    ['company', 'Company', 'strong', 'sub' => 'email'], ['contact_name', 'Person'], ['country', 'Country'], ['message', 'Message', 'wrap'],
+                    ['company', 'Company', 'strong', 'sub' => 'where'], ['contact_name', 'Person', 'strong', 'sub' => 'email', 'sub2' => 'reach'],
+                    ['does', 'What they do', 'wrap'], ['message', 'Message', 'wrap'],
                     ['created_at', 'Sent', 'date'],
                     ['status', 'Status', 'pill', 'map' => ['new' => ['Waiting', 'warn'], 'approved' => ['Approved', 'ok'], 'rejected' => ['Turned down', 'nt']]],
                 ],
@@ -343,6 +344,11 @@ class Resources
             'state' => $row->last_seen_at ? ($row->online() ? 'online' : 'offline') : 'unknown',
             'licence_state' => $row->licence_id ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
+            'reach' => implode(' · ', array_filter([$row->position, $row->phone])) ?: null,
+            'where' => implode(', ', array_filter([$row->city, $row->state, $row->country])) ?: null,
+            'does' => trim(implode(', ', array_map(fn ($k) => config('partners.activities.'.$k, $k), $row->activities ?? []))
+                .(($row->sectors ?? []) ? ' · for '.implode(', ', array_map(fn ($k) => strtolower(config('partners.sectors.'.$k, $k)), $row->sectors)) : '')
+                .($row->staff ? ' · '.config('partners.staff.'.$row->staff, $row->staff).' staff' : '')) ?: null,
             'fqdn' => $row->name.'.fw.'.\App\Models\Setting::get('cloudflare.domain', 'hibraos.com'),
             default => data_get($row, $key),
         };
