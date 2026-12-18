@@ -8,14 +8,20 @@ use App\Models\Firewall;
 use App\Models\Licence;
 use App\Models\Setting;
 use App\Support\LicenceSigner;
+use App\Support\PublicNames;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-// POST /api/v1/activate: a firewall, at install or later from System > Licence, sends its
-// licence key (or none, for the 30-day trial) and its own id. The answer is signed, so the
-// firewall can show and check its licence offline. Asking again with the same key from the
-// same firewall is a check and changes nothing. Every answer is kept under
-// Firewalls > Activations > History.
+// POST /api/v1/activate: a firewall, at install, from System > Licence and once a day after,
+// sends its licence key (or none, for the 30-day trial), its own id and a fingerprint of its
+// hardware (a hash of its board and network ports). The answer is signed, so the firewall
+// can show and check its licence offline.
+//
+// A key stays with the firewall it was first activated on. The same hardware installed
+// afresh (a new id, the same fingerprint) takes its key along by itself; other hardware is
+// refused. The same id seen on other hardware is marked as possibly copied for the team to
+// look into; nothing is cut off. Daily checks only move "last seen"; what changes something
+// is kept under Firewalls > Activations > History.
 class ActivationController extends Controller
 {
     public const TRIAL_DAYS = 30;
@@ -34,6 +40,8 @@ class ActivationController extends Controller
             'hostname' => ['nullable', 'string', 'max:120'],
             'model' => ['nullable', 'string', 'max:60'],
             'version' => ['nullable', 'string', 'max:40'],
+            'fingerprint' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
+            'public_name' => ['nullable', 'boolean'],
         ]);
         $key = strtoupper(trim((string) ($data['key'] ?? '')));
 
@@ -57,11 +65,22 @@ class ActivationController extends Controller
             return $refuse('expired', 'This licence ended on '.$licence->ends_on->toDateString().'. Renew it with your partner.');
         }
         $holder = Firewall::where('licence_id', $licence->id)->first();
+        $moved = null;
         if ($holder && $holder->uid !== $data['uid']) {
-            return $refuse('in_use', 'This licence is in use on another firewall. Ask HibraOS support to move it.', 409);
+            $fp = $data['fingerprint'] ?? null;
+            if (! $fp || ! $holder->fingerprint || ! hash_equals($holder->fingerprint, $fp)) {
+                return $refuse('in_use', 'This licence is in use on another firewall. Ask HibraOS support to move it.', 409);
+            }
+            // The same machine installed afresh: the key goes with it.
+            $moved = $holder;
+            $holder->update(['licence_id' => null]);
+            $this->log($request, $data, $key, $holder, 'activated', 'Licence moved to a fresh install of the same machine');
         }
 
-        $firewall = $this->firewall($request, $data);
+        [$firewall, $changed] = $this->firewall($request, $data);
+        if ($moved) {
+            $firewall->update(['public_id' => $firewall->public_id ?? $this->takePublicId($moved)]);
+        }
         $first = ! $licence->starts_on;
         $start = $licence->starts_on ?? now()->startOfDay();
         $licence->update([
@@ -69,26 +88,31 @@ class ActivationController extends Controller
             'starts_on' => $start,
             'ends_on' => $licence->ends_on ?? $start->copy()->addMonths($licence->months)->subDay(),
         ]);
+        $newHere = $firewall->licence_id !== $licence->id;
         $firewall->update(['licence_id' => $licence->id, 'organisation_id' => $licence->organisation_id ?? $firewall->organisation_id]);
-        $this->log($request, $data, $key, $firewall, 'activated', $first ? 'First activation' : ($holder ? 'Checked again' : 'Activated on this firewall'));
+        if ($first || $newHere || $changed) {
+            $this->log($request, $data, $key, $firewall, 'activated', $first ? 'First activation' : ($newHere ? 'Activated on this firewall' : $changed));
+        }
 
         return response()->json(['result' => 'activated'] + LicenceSigner::sign([
             'kind' => 'licence', 'key' => $licence->key, 'uid' => $firewall->uid,
             'model' => $licence->model, 'organisation' => $licence->organisation?->name,
             'starts_on' => $licence->starts_on->toDateString(), 'ends_on' => $licence->ends_on->toDateString(),
             'issued_at' => now()->toIso8601String(),
-        ]));
+        ]) + $this->publicName($request, $data, $firewall));
     }
 
     // No key: the 30-day trial, once for each firewall. Asking again answers with the same end.
     private function trial(Request $request, array $data)
     {
-        $firewall = $this->firewall($request, $data);
+        [$firewall, $changed] = $this->firewall($request, $data);
         $new = ! $firewall->trial_ends_at;
         if ($new) {
             $firewall->update(['trial_ends_at' => now()->addDays(self::TRIAL_DAYS)]);
         }
-        $this->log($request, $data, null, $firewall, 'trial', $new ? 'Trial started' : 'Trial checked');
+        if ($new || $changed) {
+            $this->log($request, $data, null, $firewall, 'trial', $new ? 'Trial started' : $changed);
+        }
 
         return response()->json(['result' => 'trial'] + LicenceSigner::sign([
             'kind' => 'trial', 'uid' => $firewall->uid,
@@ -96,14 +120,59 @@ class ActivationController extends Controller
         ]));
     }
 
-    private function firewall(Request $request, array $data): Firewall
+    /** @return array{0: Firewall, 1: ?string} the firewall, and what changed worth keeping */
+    private function firewall(Request $request, array $data): array
     {
         $f = Firewall::firstOrNew(['uid' => $data['uid']]);
+        $changed = null;
+        $fp = $data['fingerprint'] ?? null;
+        if ($fp) {
+            if (! $f->fingerprint) {
+                $f->fingerprint = $fp;
+            } elseif (! hash_equals($f->fingerprint, $fp)) {
+                if (! $f->copy_suspected_at || $f->last_fingerprint !== $fp) {
+                    $changed = 'The same firewall ID came from other hardware: copied, or its board or network ports were changed';
+                }
+                $f->copy_suspected_at ??= now();
+            }
+            $f->last_fingerprint = $fp;
+        }
         $f->fill(array_filter([
             'hostname' => $data['hostname'] ?? null, 'model' => $data['model'] ?? null, 'version' => $data['version'] ?? null,
         ]) + ['last_ip' => $request->ip(), 'last_seen_at' => now()])->save();
 
-        return $f;
+        return [$f, $changed];
+    }
+
+    private function takePublicId(Firewall $old): ?string
+    {
+        $id = $old->public_id;
+        if ($id) {
+            $old->update(['public_id' => null]);
+            \App\Models\PublicName::where('firewall_id', $old->id)->update(['firewall_id' => null]);
+        }
+
+        return $id;
+    }
+
+    // The firewall's own name {id}.fw.<domain>, made when its admin turned it on (licences
+    // only) and taken away when they turn it off. Not signed: it is for showing.
+    private function publicName(Request $request, array $data, Firewall $f): array
+    {
+        if (! array_key_exists('public_name', $data) || $data['public_name'] === null) {
+            return [];
+        }
+        if (! $data['public_name']) {
+            PublicNames::drop($f);
+
+            return ['public_name' => null];
+        }
+        if ($f->public_id) {
+            \App\Models\PublicName::whereNull('firewall_id')->where('name', $f->public_id)->where('automatic', true)->update(['firewall_id' => $f->id]);
+        }
+        $name = PublicNames::keep($f, $request->ip());
+
+        return ['public_name' => PublicNames::fqdn($name), 'public_name_status' => $name->status];
     }
 
     private function refuse(Request $request, array $data, string $key, string $reason, string $message, int $code)

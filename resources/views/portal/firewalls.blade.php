@@ -13,7 +13,8 @@
             <td>{{ $f->model }}</td><td>{{ $f->version }}</td>
             <td>@if ($f->licence)<span class="mono">{{ $f->licence->key }}</span><small class="dim blk">Ends {{ $f->licence->ends_on?->shownDate() }}</small>@elseif ($f->trial_ends_at)Trial until {{ $f->trial_ends_at->shownDate() }}@endif</td>
             <td>{{ $f->last_seen_at?->shownTime() }}</td>
-            <td>@if ($f->online())<span class="pill ok">Online</span>@else<span class="pill nt">Not seen lately</span>@endif</td>
+            @php [$sl, $sc] = ['online' => ['Online', 'ok'], 'seen' => ['Checking in', 'ok'], 'quiet' => ['Quiet 7+ days', 'warn'], 'gone' => ['Quiet 30+ days', 'bad'], 'copy' => ['Ask HibraOS support', 'bad'], 'unknown' => ['Never seen', 'nt']][$f->checkState()]; @endphp
+            <td><span class="pill {{ $sc }}">{{ $sl }}</span></td>
         </tr>
     @empty
         <tr><td colspan="7" class="empty">No firewalls yet. A firewall shows here once it is activated with a licence key.</td></tr>

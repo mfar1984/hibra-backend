@@ -8,7 +8,7 @@ class Firewall extends Model
 {
     protected $guarded = ['id'];
 
-    protected function casts(): array { return ['trial_ends_at' => 'datetime', 'last_seen_at' => 'datetime', 'sharing' => 'boolean', 'sharing_since' => 'datetime']; }
+    protected function casts(): array { return ['trial_ends_at' => 'datetime', 'last_seen_at' => 'datetime', 'sharing' => 'boolean', 'sharing_since' => 'datetime', 'copy_suspected_at' => 'datetime']; }
 
     public function organisation() { return $this->belongsTo(Organisation::class); }
 
@@ -18,4 +18,20 @@ class Firewall extends Model
 
     // Seen in the last 15 minutes.
     public function online(): bool { return $this->last_seen_at && $this->last_seen_at->gt(now()->subMinutes(15)); }
+
+    public function publicNames() { return $this->hasMany(PublicName::class); }
+
+    // How a firewall stands by its daily check: online, checking in (within 7 days), quiet
+    // for 7 or 30 days, never seen, or its ID seen on other hardware.
+    public function checkState(): string
+    {
+        return match (true) {
+            (bool) $this->copy_suspected_at => 'copy',
+            ! $this->last_seen_at => 'unknown',
+            $this->online() => 'online',
+            $this->last_seen_at->gt(now()->subDays(7)) => 'seen',
+            $this->last_seen_at->gt(now()->subDays(30)) => 'quiet',
+            default => 'gone',
+        };
+    }
 }

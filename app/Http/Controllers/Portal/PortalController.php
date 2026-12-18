@@ -127,11 +127,25 @@ class PortalController extends Controller
             'rows' => $this->licences()->orderByDesc('id')->paginate(25),
             'partner' => $p,
             'canMake' => $p && Setting::get('portal.make_keys', 'on') === 'on',
+            'canRenew' => $p && Setting::get('portal.renew', 'on') === 'on',
             'customers' => $p ? Organisation::where('partner_id', $p->id)->orderBy('name')->pluck('name', 'id') : collect(),
             'months' => self::MONTHS,
             'batch' => Policy::int('portal.batch_max', 10),
             'room' => $p ? max(0, Policy::int('portal.unused_max', 20) - $this->licences()->where('status', 'unused')->count()) : 0,
         ]);
+    }
+
+    // A partner renews a licence it sold: the same key, a later end. Recorded in the audit log.
+    public function renew(Request $request, Licence $licence)
+    {
+        $p = $this->partner();
+        abort_unless($p && Setting::get('portal.renew', 'on') === 'on' && $licence->partner_id === $p->id, 404);
+        abort_if($licence->status === 'suspended', 422, 'A suspended licence is renewed by the HibraOS team.');
+        $months = (int) $request->validate(['months' => ['required', Rule::in(array_keys(self::MONTHS))]])['months'];
+        \App\Support\Licences::renew($licence, $months);
+        \App\Support\Audit::record('Renewed', 'firewalls.activations', 'Licence '.$licence->key.' by '.$months.' months in the portal by '.$p->name.'; it '.\App\Support\Licences::endsText($licence));
+
+        return back()->with('ok', 'Renewed: '.$licence->key.' '.\App\Support\Licences::endsText($licence).'. The firewall sees it at its next daily check.');
     }
 
     // A partner makes licence keys for its own customers (or to give out later). Each key

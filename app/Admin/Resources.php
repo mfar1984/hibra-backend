@@ -34,12 +34,12 @@ class Resources
                 'intro' => 'Every HibraOS firewall that has activated or been added by hand.',
                 'with' => ['organisation', 'licence'], 'order' => ['last_seen_at', 'desc'],
                 'search' => ['uid', 'hostname', 'last_ip'],
-                'filters' => ['state' => ['label' => 'State', 'options' => ['online' => 'Online', 'offline' => 'Offline', 'trial' => 'On trial', 'licensed' => 'Licensed']]],
+                'filters' => ['state' => ['label' => 'State', 'options' => ['online' => 'Online', 'offline' => 'Offline', 'quiet' => 'Quiet for 7 days', 'gone' => 'Quiet for 30 days', 'copy' => 'May be copied', 'trial' => 'On trial', 'licensed' => 'Licensed']]],
                 'columns' => [
                     ['hostname', 'Firewall', 'strong', 'sub' => 'uid'],
                     ['organisation.name', 'Organisation'],
                     ['model', 'Model'], ['version', 'Version', 'mono'],
-                    ['state', 'State', 'pill', 'map' => ['online' => ['Online', 'ok'], 'offline' => ['Offline', 'nt'], 'unknown' => ['Never seen', 'nt']]],
+                    ['state', 'State', 'pill', 'map' => ['online' => ['Online', 'ok'], 'seen' => ['Checking in', 'ok'], 'quiet' => ['Quiet 7+ days', 'warn'], 'gone' => ['Quiet 30+ days', 'bad'], 'copy' => ['May be copied', 'bad'], 'unknown' => ['Never seen', 'nt']]],
                     ['licence_state', 'Licence', 'pill', 'map' => ['licensed' => ['Licensed', 'ok'], 'trial' => ['Trial', 'warn'], 'ended' => ['Trial ended', 'bad'], 'none' => ['None', 'nt']]],
                     ['last_seen_at', 'Last seen', 'ago'], ['last_ip', 'Address', 'mono'],
                 ],
@@ -53,6 +53,7 @@ class Resources
                     'sharing' => ['label' => 'Shares threat data', 'help' => 'Only when the customer turned it on', 'type' => 'bool'],
                     'notes' => $notes,
                 ],
+                'actions' => ['clearcopy'],
             ],
             'licences' => [
                 'model' => Models\Licence::class, 'area' => 'firewalls.activations', 'group' => 'Firewalls',
@@ -60,7 +61,7 @@ class Resources
                 'intro' => 'Licence keys, and every activation a firewall has asked for.',
                 'with' => ['organisation', 'partner', 'firewall'], 'order' => ['id', 'desc'],
                 'search' => ['key', 'model'],
-                'filters' => ['status' => ['label' => 'Status', 'options' => ['unused' => 'Not used yet', 'active' => 'Active', 'suspended' => 'Suspended', 'expired' => 'Expired']]],
+                'filters' => ['status' => ['label' => 'Status', 'options' => ['unused' => 'Not used yet', 'active' => 'Active', 'ending' => 'Ends within 30 days', 'suspended' => 'Suspended', 'expired' => 'Expired']]],
                 'columns' => [
                     ['key', 'Key', 'mono'], ['organisation.name', 'Organisation'], ['partner.name', 'Sold by'], ['model', 'Model'],
                     ['months', 'Months', 'count'], ['ends_on', 'Ends', 'date'], ['firewall.hostname', 'Firewall'],
@@ -73,7 +74,7 @@ class Resources
                     'months' => ['label' => 'Length', 'help' => 'Months from first activation', 'type' => 'number', 'rules' => 'required|integer|min:1|max:120', 'default' => 12],
                     'notes' => $notes,
                 ],
-                'actions' => ['suspend'],
+                'actions' => ['renew', 'suspend'],
             ],
             'activations' => [
                 'model' => Models\Activation::class, 'area' => 'firewalls.activations', 'group' => 'Firewalls',
@@ -343,7 +344,7 @@ class Resources
     public static function value($row, string $key): mixed
     {
         return match ($key) {
-            'state' => $row->last_seen_at ? ($row->online() ? 'online' : 'offline') : 'unknown',
+            'state' => $row->checkState(),
             'licence_state' => $row->licence_id ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
             'earned' => $row instanceof Models\Partner ? \App\Support\PartnerLevels::earned($row)['level'] : null,

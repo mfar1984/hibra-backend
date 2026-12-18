@@ -68,6 +68,8 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         // Firewalls, Customers, Partners, Releases, Threat Map and Content:
         // one list-and-form engine (App\Admin\Resources), plus page buttons.
         Route::post('firewalls/activations/{licence}/suspend', [ActionController::class, 'suspend'])->name('act.suspend');
+        Route::post('firewalls/activations/{licence}/renew', [ActionController::class, 'renew'])->name('act.renew');
+        Route::post('firewalls/all/{firewall}/clear-copy', [ActionController::class, 'clearCopy'])->name('act.clearcopy');
         Route::post('firewalls/trials/{firewall}/extend', [ActionController::class, 'extend'])->name('act.extend');
         Route::post('firewalls/trials/{firewall}/end', [ActionController::class, 'end'])->name('act.end');
         Route::post('firewalls/public-names/{name}/sync', [ActionController::class, 'sync'])->name('act.sync');
@@ -103,6 +105,7 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
         Route::get('firewalls', 'firewallsPage')->name('firewalls');
         Route::get('licences', 'licencesPage')->name('licences');
         Route::post('licences', 'makeKeys')->middleware('throttle:10,1');
+        Route::post('licences/{licence}/renew', 'renew')->name('licences.renew')->middleware('throttle:20,1');
         Route::get('kit', 'kit')->name('kit');
         Route::get('kit/{asset}', 'kitDownload')->name('kit.download');
         Route::get('downloads', 'downloads')->name('downloads');

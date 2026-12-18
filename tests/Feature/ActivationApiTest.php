@@ -70,7 +70,8 @@ class ActivationApiTest extends TestCase
         // The same firewall again is a check; another firewall is refused.
         $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-0001-abcd'])->assertOk();
         $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-0002-zzzz'])->assertStatus(409)->assertJson(['reason' => 'in_use']);
-        $this->assertSame(['activated', 'activated', 'refused'], Activation::orderBy('id')->pluck('result')->all());
+        // A check that changes nothing is not kept in the history.
+        $this->assertSame(['activated', 'refused'], Activation::orderBy('id')->pluck('result')->all());
     }
 
     public function test_unknown_suspended_and_ended_keys_are_refused(): void
@@ -102,5 +103,80 @@ class ActivationApiTest extends TestCase
         Setting::put('api.activations', 'on');
         unlink(LicenceSigner::path());
         $this->postJson('/api/v1/activate', ['uid' => 'fw-0001-abcd'])->assertStatus(503)->assertJson(['reason' => 'not_ready']);
+    }
+
+    public function test_the_same_machine_installed_afresh_takes_its_key_along(): void
+    {
+        $fp = str_repeat('a', 64);
+        $l = Licence::create(['key' => 'HBR-MOVE-MOVE-MOVE-MOVE', 'months' => 12]);
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-old-install', 'fingerprint' => $fp])->assertOk();
+
+        // Other hardware: refused. The same hardware with a new id: the key moves.
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-other-box', 'fingerprint' => str_repeat('b', 64)])->assertStatus(409);
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-new-install', 'fingerprint' => $fp])->assertOk();
+        $this->assertSame($l->id, Firewall::where('uid', 'fw-new-install')->value('licence_id'));
+        $this->assertNull(Firewall::where('uid', 'fw-old-install')->value('licence_id'));
+        $this->assertTrue(Activation::where('reason', 'like', '%fresh install%')->exists());
+    }
+
+    public function test_an_id_from_other_hardware_is_marked_and_not_cut_off(): void
+    {
+        $l = Licence::create(['key' => 'HBR-COPY-COPY-COPY-COPY', 'months' => 12]);
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-copied-id', 'fingerprint' => str_repeat('a', 64)])->assertOk();
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-copied-id', 'fingerprint' => str_repeat('c', 64)])->assertOk();
+        $fw = Firewall::where('uid', 'fw-copied-id')->first();
+        $this->assertNotNull($fw->copy_suspected_at);
+        $this->assertSame('copy', $fw->checkState());
+        $this->assertSame(1, Activation::where('reason', 'like', '%other hardware%')->count());
+        // Asked again from the copy: noted once, not every day.
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-copied-id', 'fingerprint' => str_repeat('c', 64)])->assertOk();
+        $this->assertSame(1, Activation::where('reason', 'like', '%other hardware%')->count());
+    }
+
+    public function test_a_public_name_is_made_when_turned_on_and_taken_away_when_off(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'api.cloudflare.com/*' => \Illuminate\Support\Facades\Http::response(['success' => true, 'result' => ['id' => 'rec123']]),
+        ]);
+        Setting::put('cloudflare.zone', 'zone1');
+        Setting::put('cloudflare.token', 'token1');
+        Setting::put('cloudflare.domain', 'hibraos.com');
+        $l = Licence::create(['key' => 'HBR-NAME-NAME-NAME-NAME', 'months' => 12]);
+
+        $r = $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-named-0001', 'public_name' => true])->assertOk()->json();
+        $fw = Firewall::where('uid', 'fw-named-0001')->first();
+        $this->assertSame($fw->public_id.'.fw.hibraos.com', $r['public_name']);
+        $this->assertSame('synced', $r['public_name_status']);
+        $this->assertStringNotContainsString('fw-named', $r['public_name']);
+
+        // A daily check from the same address sends nothing new.
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-named-0001', 'public_name' => true])->assertOk();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-named-0001', 'public_name' => false])->assertOk()->assertJson(['public_name' => null]);
+        $this->assertSame(0, \App\Models\PublicName::count());
+
+        // A trial gets no name.
+        $t = $this->postJson('/api/v1/activate', ['uid' => 'fw-trial-0001', 'public_name' => true])->assertOk()->json();
+        $this->assertArrayNotHasKey('public_name', $t);
+    }
+
+    public function test_renewing_keeps_the_key_and_moves_the_end(): void
+    {
+        $l = Licence::create(['key' => 'HBR-RENW-RENW-RENW-RENW', 'months' => 12]);
+        \App\Support\Licences::renew($l, 12);
+        $this->assertSame(24, $l->fresh()->months); // never activated: just longer
+
+        $this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-renew-0001'])->assertOk();
+        $end = $l->fresh()->ends_on->copy();
+        \App\Support\Licences::renew($l->fresh(), 12);
+        $this->assertSame($end->copy()->addDay()->addMonths(12)->subDay()->toDateString(), $l->fresh()->ends_on->toDateString());
+
+        // Ended: counts from today, and the firewall gets it at its next check.
+        $l->forceFill(['ends_on' => now()->subDays(5), 'status' => 'expired'])->save();
+        \App\Support\Licences::renew($l->fresh(), 12);
+        $this->assertSame(['active', now()->addMonths(12)->subDay()->toDateString()], [$l->fresh()->status, $l->fresh()->ends_on->toDateString()]);
+        $c = $this->verify($this->postJson('/api/v1/activate', ['key' => $l->key, 'uid' => 'fw-renew-0001'])->assertOk()->json());
+        $this->assertSame($l->fresh()->ends_on->toDateString(), $c['ends_on']);
     }
 }

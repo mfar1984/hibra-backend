@@ -122,4 +122,20 @@ class PortalTest extends TestCase
         $u = User::where('email', 'ali@example.test')->first();
         $this->assertSame([$p->id, 'Rangkaian Sdn Bhd', true], [$u->partner_id, $u->organisation, $u->isPortal()]);
     }
+
+    public function test_a_partner_renews_only_its_own_licences(): void
+    {
+        $p = Partner::create(['name' => 'Rangkaian Sdn Bhd', 'status' => 'active']);
+        $other = Partner::create(['name' => 'Lain', 'status' => 'active']);
+        $mine = Licence::create(['key' => 'HBR-MINE-MINE-MINE-MINE', 'partner_id' => $p->id, 'months' => 12, 'status' => 'active', 'starts_on' => now(), 'ends_on' => now()->addDays(10)]);
+        $theirs = Licence::create(['key' => 'HBR-THRS-THRS-THRS-THRS', 'partner_id' => $other->id, 'months' => 12]);
+        $this->as($this->partnerUser($p));
+
+        $this->post('/licences/'.$mine->id.'/renew', ['months' => 12])->assertRedirect();
+        $this->assertSame(now()->addDays(11)->addMonths(12)->subDay()->toDateString(), $mine->fresh()->ends_on->toDateString());
+        $this->post('/licences/'.$theirs->id.'/renew', ['months' => 12])->assertNotFound();
+
+        Setting::put('portal.renew', 'off');
+        $this->post('/licences/'.$mine->id.'/renew', ['months' => 12])->assertNotFound();
+    }
 }

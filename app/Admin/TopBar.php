@@ -30,6 +30,9 @@ class TopBar
             $n = Firewall::where('last_seen_at', '>=', now()->subMinutes(15))->count();
             $out[] = ['n' => $n, 'text' => $n === 1 ? 'firewall online' : 'firewalls online', 'href' => route('admin.r.index', ['firewalls', 'state' => 'online']), 'dot' => 'g'];
         }
+        if ($me->allows('firewalls.all', 'V') && ($n = Firewall::whereNotNull('copy_suspected_at')->count()) > 0) {
+            $out[] = ['n' => $n, 'text' => $n === 1 ? 'firewall may be copied' : 'firewalls may be copied', 'href' => route('admin.r.index', ['firewalls', 'state' => 'copy']), 'dot' => 'r'];
+        }
         if ($me->allows('firewalls.trials', 'V')) {
             $n = self::trialsEnding()->count();
             $out[] = ['n' => $n, 'text' => $n === 1 ? 'trial ends this week' : 'trials end this week', 'href' => route('admin.r.index', 'trials'), 'dot' => 'y'];

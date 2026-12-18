@@ -14,7 +14,6 @@ use App\Models\Setting;
 use App\Models\ThreatReport;
 use App\Support\Audit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 // Buttons special to one page: suspend a licence, stretch a trial, approve a
@@ -102,33 +101,31 @@ class ActionController extends Controller
     public function sync(Request $request, PublicName $name)
     {
         $this->can($request, 'public-names', 'E');
-        $zone = Setting::get('cloudflare.zone');
-        $token = Setting::get('cloudflare.token');
-        if (! $zone || ! $token) {
+        if (! \App\Support\PublicNames::ready()) {
             return back()->with('err', 'Fill in the Cloudflare zone and token under System > Integration first.');
         }
-        $fqdn = Resources::value($name, 'fqdn');
-        $body = ['type' => str_contains($name->ip, ':') ? 'AAAA' : 'A', 'name' => $fqdn, 'content' => $name->ip, 'ttl' => 300, 'proxied' => $name->proxied];
-        $base = 'https://api.cloudflare.com/client/v4/zones/'.rawurlencode($zone).'/dns_records';
-        try {
-            $res = $name->cf_record_id
-                ? Http::timeout(15)->withToken($token)->put($base.'/'.rawurlencode($name->cf_record_id), $body)
-                : Http::timeout(15)->withToken($token)->post($base, $body);
-        } catch (\Throwable $e) {
-            $name->forceFill(['status' => 'failed', 'message' => mb_substr($e->getMessage(), 0, 250)])->save();
+        $err = \App\Support\PublicNames::send($name);
 
-            return back()->with('err', 'Cloudflare could not be reached.');
-        }
-        if ($res->json('success')) {
-            $name->forceFill(['status' => 'synced', 'cf_record_id' => $res->json('result.id'), 'synced_at' => now(), 'message' => null])->save();
-            Audit::record('Sent', 'firewalls.names', $fqdn.' → '.$name->ip.' to Cloudflare');
+        return $err ? back()->with('err', $err) : back()->with('ok', \App\Support\PublicNames::fqdn($name).' is in Cloudflare.');
+    }
 
-            return back()->with('ok', $fqdn.' is in Cloudflare.');
-        }
-        $msg = mb_substr((string) ($res->json('errors.0.message') ?? 'HTTP '.$res->status()), 0, 250);
-        $name->forceFill(['status' => 'failed', 'message' => $msg])->save();
+    public function renew(Request $request, Licence $licence)
+    {
+        $this->can($request, 'licences', 'E');
+        $months = (int) $request->validate(['months' => 'required|in:12,24,36'])['months'];
+        \App\Support\Licences::renew($licence, $months);
+        Audit::record('Renewed', 'firewalls.activations', 'Licence '.$licence->key.' by '.$months.' months; it '.\App\Support\Licences::endsText($licence));
 
-        return back()->with('err', 'Cloudflare refused: '.$msg);
+        return back()->with('ok', 'Licence '.$licence->key.' renewed: it '.\App\Support\Licences::endsText($licence).'. The firewall sees it at its next daily check.');
+    }
+
+    public function clearCopy(Request $request, Firewall $firewall)
+    {
+        $this->can($request, 'firewalls', 'E');
+        $firewall->forceFill(['copy_suspected_at' => null, 'fingerprint' => $firewall->last_fingerprint ?? $firewall->fingerprint])->save();
+        Audit::record('Cleared', 'firewalls.all', 'Possible copy of '.ResourceController::label($firewall).'; its current hardware is now the known one');
+
+        return back()->with('ok', 'Cleared. The hardware it reports now is taken as its own.');
     }
 
     private function can(Request $request, string $slug, string $letter): void

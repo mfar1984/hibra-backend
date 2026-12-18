@@ -9,15 +9,16 @@
 @php $statuses = ['unused' => ['Not used yet', 'blue'], 'active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'bad'], 'expired' => ['Ended', 'nt']]; @endphp
 <div class="scroll">
 <table>
-    <thead><tr><th>Key</th>@if ($partner)<th>Customer</th>@endif<th>Model</th><th>Length</th><th>Firewall</th><th>Ends</th><th>Status</th></tr></thead>
+    <thead><tr><th>Key</th>@if ($partner)<th>Customer</th>@endif<th>Model</th><th>Length</th><th>Firewall</th><th>Ends</th><th>Status</th>@if ($canRenew)<th></th>@endif</tr></thead>
     <tbody>
     @forelse ($rows as $l)
         @php [$lbl, $cls] = $statuses[$l->status] ?? [$l->status, 'nt']; @endphp
         <tr><td class="mono">{{ $l->key }}</td>@if ($partner)<td>{{ $l->organisation?->name }}</td>@endif<td>{{ $l->model }}</td>
             <td>{{ $months[$l->months] ?? $l->months.' months' }}</td><td>{{ $l->firewall?->hostname }}</td><td>{{ $l->ends_on?->shownDate() }}</td>
-            <td><span class="pill {{ $cls }}">{{ $lbl }}</span></td></tr>
+            <td><span class="pill {{ $cls }}">{{ $lbl }}</span></td>
+            @if ($canRenew)<td class="right">@if ($l->status !== 'suspended')<form method="post" action="{{ route('portal.licences.renew', $l) }}" class="inline" data-confirm="Renew {{ $l->key }}? The same key keeps working; its end moves on.">@csrf<select name="months" class="sm">@foreach ($months as $m => $t)<option value="{{ $m }}">{{ $t }}</option>@endforeach</select><button class="ghost sm">Renew</button></form>@endif</td>@endif</tr>
     @empty
-        <tr><td colspan="7" class="empty">No licences yet.</td></tr>
+        <tr><td colspan="8" class="empty">No licences yet.</td></tr>
     @endforelse
     </tbody>
 </table>

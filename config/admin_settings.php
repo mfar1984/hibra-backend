@@ -66,6 +66,7 @@ return [
             'portal.open' => ['label' => 'Sign-in', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Open to partner and customer accounts', 'off' => 'Closed']],
             '#keys' => ['heading' => 'Licence keys made by partners'],
             'portal.make_keys' => ['label' => 'Partners make keys', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Yes, in the portal', 'off' => 'No, the team makes them']],
+            'portal.renew' => ['label' => 'Partners renew licences', 'help' => 'Of their own customers; the same key keeps working', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Yes, in the portal', 'off' => 'No, the team renews them']],
             'portal.unused_max' => ['label' => 'Unused keys a partner may hold', 'help' => 'Keys made but not activated yet', 'type' => 'number', 'min' => 1, 'max' => 1000, 'default' => '20'],
             'portal.batch_max' => ['label' => 'Keys made at once', 'type' => 'number', 'min' => 1, 'max' => 100, 'default' => '10'],
         ]],
