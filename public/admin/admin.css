@@ -27,9 +27,9 @@ svg { width: 17px; height: 17px; flex: none; }
 .grp span { flex: 1; }
 .nav .sub { position: relative; }
 .nav .sub::before { content: ''; position: absolute; left: 28px; top: 2px; bottom: 2px; width: 1px; background: #ffffff22; }
-.sub .it { position: relative; width: calc(100% - 50px); margin-left: 40px; padding: 3px 10px; font-size: 13px; line-height: 1.5; color: #b4c5e8; }
+.sub .it { position: relative; width: calc(100% - 56px); margin: 4px 10px 4px 46px; padding: 4px 10px; font-size: 13px; line-height: 1.5; color: #b4c5e8; }
 .it.on { background: #2468f2; color: #fff; font-weight: 600; }
-.sub .it.on::before { content: ''; position: absolute; left: -12.5px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: #8db4ff; }
+.sub .it.on::before { content: ''; position: absolute; left: -18.5px; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: #8db4ff; }
 .top svg { color: #9fb4dc; } .top.on svg { color: #fff; }
 .side-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 12px 10px 12px 14px; border-top: 1px solid #ffffff1a; }
 .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; text-decoration: none !important; padding: 4px; border-radius: 6px; }
