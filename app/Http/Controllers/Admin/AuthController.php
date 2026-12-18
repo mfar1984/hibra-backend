@@ -141,7 +141,7 @@ class AuthController extends Controller
         return $this->view('setup', [
             'user' => $user,
             'secret' => trim(chunk_split($secret, 4, ' ')),
-            'uri' => Totp::uri($secret, $user->email),
+            'uri' => Totp::uri($secret, $user->email, $this->area === 'admin' ? 'HibraOS Admin' : 'HibraOS Portal'),
         ]);
     }
 

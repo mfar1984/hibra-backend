@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Http\Controllers\Portal;
+
+use App\Http\Controllers\Controller;
+use App\Models\Download;
+use App\Models\Firewall;
+use App\Models\Licence;
+use App\Models\MarketingAsset;
+use App\Models\Organisation;
+use App\Models\Release;
+use App\Models\Setting;
+use App\Support\Audit;
+use App\Support\PartnerLevels;
+use App\Support\Policy;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+
+// The partner and customer portal. A partner sees its customers, their firewalls and the
+// licences it sold, makes licence keys and downloads the Marketing Kit. A customer sees its
+// own firewalls and licences. Both download HibraOS and change their password.
+class PortalController extends Controller
+{
+    public const MONTHS = [12 => '1 year', 24 => '2 years', 36 => '3 years'];
+
+    private function me()
+    {
+        return Auth::user();
+    }
+
+    private function partner()
+    {
+        return $this->me()->kind === 'partner' ? $this->me()->partner : null;
+    }
+
+    // The customers this account may see.
+    private function orgIds(): array
+    {
+        $p = $this->partner();
+
+        return $p ? Organisation::where('partner_id', $p->id)->pluck('id')->all() : [(int) $this->me()->organisation_id];
+    }
+
+    private function firewalls()
+    {
+        $p = $this->partner();
+
+        return Firewall::with(['organisation', 'licence'])->where(function ($q) use ($p) {
+            $q->whereIn('organisation_id', $this->orgIds());
+            if ($p) {
+                $q->orWhereHas('licence', fn ($l) => $l->where('partner_id', $p->id));
+            }
+        });
+    }
+
+    private function licences()
+    {
+        $p = $this->partner();
+
+        return Licence::with(['organisation', 'firewall'])->where(fn ($q) => $p ? $q->where('partner_id', $p->id) : $q->whereIn('organisation_id', $this->orgIds()));
+    }
+
+    private function mustBePartner(): void
+    {
+        abort_unless($this->partner(), 404);
+    }
+
+    public function overview()
+    {
+        $p = $this->partner();
+        $fw = $this->firewalls()->get();
+
+        return view('portal.overview', [
+            'partner' => $p,
+            'customer' => $p ? null : $this->me()->customer,
+            'customers' => $p ? count($this->orgIds()) : null,
+            'online' => $fw->filter->online()->count(),
+            'firewalls' => $fw->count(),
+            'active' => $this->licences()->where('status', 'active')->count(),
+            'unused' => $p ? $this->licences()->where('status', 'unused')->count() : null,
+            'ending' => $this->licences()->where('status', 'active')->whereBetween('ends_on', [now()->startOfDay(), now()->addDays(60)])->orderBy('ends_on')->get(),
+            'sold' => $p ? PartnerLevels::licencesSold($p) : null,
+            'earned' => $p ? PartnerLevels::earned($p) : null,
+        ]);
+    }
+
+    public function customers()
+    {
+        $this->mustBePartner();
+
+        return view('portal.customers', [
+            'rows' => Organisation::where('partner_id', $this->partner()->id)->withCount('firewalls')->orderBy('name')->get(),
+            'sectors' => \App\Admin\Resources::SECTORS,
+        ]);
+    }
+
+    public function storeCustomer(Request $request)
+    {
+        $this->mustBePartner();
+        $data = $request->validate([
+            'name' => 'required|string|max:200',
+            'sector' => ['required', Rule::in(array_keys(\App\Admin\Resources::SECTORS))],
+            'country' => ['required', Rule::in(config('countries'))],
+            'state' => 'nullable|string|max:80',
+            'email' => 'nullable|email|max:200',
+            'phone' => 'nullable|string|max:40',
+        ]);
+        $org = Organisation::create($data + ['partner_id' => $this->partner()->id]);
+        Audit::record('Added', 'portal.customers', 'Customer '.$org->name.' by partner '.$this->partner()->name);
+
+        return redirect()->route('portal.customers')->with('ok', $org->name.' added.');
+    }
+
+    public function firewallsPage()
+    {
+        return view('portal.firewalls', ['rows' => $this->firewalls()->orderByDesc('last_seen_at')->get(), 'partner' => $this->partner()]);
+    }
+
+    public function licencesPage()
+    {
+        $p = $this->partner();
+
+        return view('portal.licences', [
+            'rows' => $this->licences()->orderByDesc('id')->paginate(25),
+            'partner' => $p,
+            'canMake' => $p && Setting::get('portal.make_keys', 'on') === 'on',
+            'customers' => $p ? Organisation::where('partner_id', $p->id)->orderBy('name')->pluck('name', 'id') : collect(),
+            'months' => self::MONTHS,
+            'batch' => Policy::int('portal.batch_max', 10),
+            'room' => $p ? max(0, Policy::int('portal.unused_max', 20) - $this->licences()->where('status', 'unused')->count()) : 0,
+        ]);
+    }
+
+    // A partner makes licence keys for its own customers (or to give out later). Each key
+    // counts towards the partner's level once a firewall activates it.
+    public function makeKeys(Request $request)
+    {
+        $p = $this->partner();
+        abort_unless($p && Setting::get('portal.make_keys', 'on') === 'on', 404);
+        $data = $request->validate([
+            'organisation_id' => ['nullable', Rule::in($this->orgIds())],
+            'model' => 'nullable|string|max:60',
+            'months' => ['required', Rule::in(array_keys(self::MONTHS))],
+            'count' => 'required|integer|min:1|max:'.Policy::int('portal.batch_max', 10),
+        ]);
+        $room = Policy::int('portal.unused_max', 20) - $this->licences()->where('status', 'unused')->count();
+        if ($data['count'] > $room) {
+            return back()->withInput()->with('err', $room > 0
+                ? "You may hold $room more unused ".($room === 1 ? 'key' : 'keys').'. Use some first, or ask the partner team for more.'
+                : 'You hold as many unused keys as you may. Use some first, or ask the partner team for more.');
+        }
+        $made = [];
+        for ($i = 0; $i < $data['count']; $i++) {
+            $made[] = Licence::create([
+                'key' => Licence::newKey(), 'partner_id' => $p->id, 'organisation_id' => $data['organisation_id'] ?? null,
+                'model' => $data['model'] ?? null, 'months' => (int) $data['months'], 'status' => 'unused',
+                'notes' => 'Made in the portal by '.$this->me()->name,
+            ])->key;
+        }
+        Audit::record('Made', 'portal.licences', count($made).' licence '.(count($made) === 1 ? 'key' : 'keys').' by partner '.$p->name.': '.implode(', ', $made));
+
+        return redirect()->route('portal.licences')->with('made', $made);
+    }
+
+    public function kit()
+    {
+        $this->mustBePartner();
+        $gold = PartnerLevels::rank($this->partner()->tier) >= PartnerLevels::rank('gold');
+
+        return view('portal.kit', ['rows' => MarketingAsset::whereNotNull('file_path')
+            ->when(! $gold, fn ($q) => $q->where('audience', 'all'))->orderBy('category')->orderBy('title')->get()]);
+    }
+
+    public function kitDownload(MarketingAsset $asset)
+    {
+        $this->mustBePartner();
+        $gold = PartnerLevels::rank($this->partner()->tier) >= PartnerLevels::rank('gold');
+        abort_unless(($asset->audience === 'all' || $gold) && $asset->file_path && Storage::disk('local')->exists($asset->file_path), 404);
+        $asset->increment('downloads');
+
+        return Storage::disk('local')->download($asset->file_path, $asset->file_name);
+    }
+
+    public function downloads()
+    {
+        return view('portal.downloads', ['rows' => Release::where('published', true)->orderByDesc('released_on')->orderByDesc('id')->get()]);
+    }
+
+    public function download(Request $request, Release $release)
+    {
+        abort_unless($release->published && $release->url, 404);
+        Download::create(['release_id' => $release->id, 'user_id' => $this->me()->id, 'organisation_id' => $this->me()->organisation_id, 'ip' => $request->ip()]);
+
+        return redirect()->away($release->url);
+    }
+
+    public function account()
+    {
+        return view('portal.account', ['me' => $this->me()]);
+    }
+
+    public function password(Request $request)
+    {
+        $me = $this->me();
+        $data = $request->validate(['current' => 'required|string', 'password' => ['required', 'confirmed', Policy::password()]]);
+        if (! Hash::check($data['current'], $me->password)) {
+            return back()->withErrors(['current' => 'Your current password is wrong.']);
+        }
+        $me->forceFill(['password' => $data['password'], 'must_change_password' => false, 'password_changed_at' => now()])->save();
+        Audit::security('password_changed', $me->email, $me->id);
+
+        return redirect()->route('portal.overview')->with('ok', 'Your password is changed.');
+    }
+}

@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminAuth::class,
+            'portal' => \App\Http\Middleware\PortalAuth::class,
+            'portal.open' => \App\Http\Middleware\PortalOpen::class,
             'admin.can' => \App\Http\Middleware\AdminCan::class,
             'api.key' => \App\Http\Middleware\ApiKeyAuth::class,
         ]);

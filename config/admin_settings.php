@@ -61,6 +61,14 @@ return [
             'security.alert_email' => ['label' => 'Send alerts to', 'help' => 'An e-mail when a sign-in is locked. Empty: none', 'type' => 'email', 'default' => ''],
             'security.log_days' => ['label' => 'Keep logs', 'help' => 'Change and sign-in logs', 'type' => 'select', 'default' => '0', 'options' => ['0' => 'For ever', '365' => '1 year', '730' => '2 years', '1825' => '5 years']],
         ]],
+        'portal' => ['title' => 'Portal', 'fields' => [
+            '#portal' => ['heading' => 'Partner and customer portal', 'help' => 'Where partners and customers sign in, on the portal address itself.'],
+            'portal.open' => ['label' => 'Sign-in', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Open to partner and customer accounts', 'off' => 'Closed']],
+            '#keys' => ['heading' => 'Licence keys made by partners'],
+            'portal.make_keys' => ['label' => 'Partners make keys', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Yes, in the portal', 'off' => 'No, the team makes them']],
+            'portal.unused_max' => ['label' => 'Unused keys a partner may hold', 'help' => 'Keys made but not activated yet', 'type' => 'number', 'min' => 1, 'max' => 1000, 'default' => '20'],
+            'portal.batch_max' => ['label' => 'Keys made at once', 'type' => 'number', 'min' => 1, 'max' => 100, 'default' => '10'],
+        ]],
         'api' => ['title' => 'API', 'fields' => [
             '#api' => ['heading' => 'API', 'help' => 'What firewalls and the public website call. Every call carries a key made below.'],
             'site.api_url' => ['label' => 'API address', 'help' => 'What firewalls call', 'type' => 'url', 'default' => 'https://api.hibra.org'],

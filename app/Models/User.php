@@ -33,6 +33,25 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class);
     }
 
+    // The partner company a partner account works for.
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(Partner::class);
+    }
+
+    // The customer organisation a customer account belongs to (the "organisation" column is
+    // only the name typed on older accounts).
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Organisation::class, 'organisation_id');
+    }
+
+    // Partners and customers with a company to look after work in the portal.
+    public function isPortal(): bool
+    {
+        return ($this->kind === 'partner' && $this->partner_id) || ($this->kind === 'customer' && $this->organisation_id);
+    }
+
     // Administrators and staff work in the admin; partners and customers do not.
     public function isTeam(): bool
     {

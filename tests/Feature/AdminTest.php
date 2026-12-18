@@ -34,10 +34,10 @@ class AdminTest extends TestCase
         return $this->actingAs($u)->withSession(['admin.2fa' => $u->id]);
     }
 
-    public function test_the_admin_is_not_at_slash_admin_and_root_is_empty(): void
+    public function test_the_admin_is_not_at_slash_admin_and_root_is_the_portal(): void
     {
         $this->get('/admin')->assertNotFound();
-        $this->get('/')->assertNotFound();
+        $this->get('/')->assertRedirect('/sign-in');
         $this->get($this->url())->assertRedirect(route('admin.login'));
     }
 

@@ -330,3 +330,10 @@ td.muted { color: #8a9bab; }
 
 /* The sidebar scrolls without a wide grey bar beside the menu. */
 .side { scrollbar-width: thin; scrollbar-color: #ffffff26 transparent; }
+
+/* Partner and customer portal */
+.blk { display: block; font-size: 12px; }
+.small.pad { padding: 0 20px 16px; }
+.portal-sec h2 { margin: 0; padding: 14px 16px; font-size: 15px; border-top: 1px solid #eef1f5; }
+.bar form .ghost { display: inline-flex; align-items: center; gap: 6px; }
+.bar form .ghost svg { width: 16px; height: 16px; }

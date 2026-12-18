@@ -85,3 +85,29 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::delete('{slug}/{id}', [ResourceController::class, 'destroy'])->whereIn('slug', $slugs)->whereNumber('id')->name('r.destroy');
     });
 });
+
+// The partner and customer portal, at the portal address itself (portal.hibra.org).
+Route::name('portal.')->middleware('portal.open')->group(function () {
+    Route::get('sign-in', [\App\Http\Controllers\Portal\AuthController::class, 'show'])->name('login');
+    Route::post('sign-in', [\App\Http\Controllers\Portal\AuthController::class, 'login'])->middleware('throttle:20,1');
+    Route::get('code', [\App\Http\Controllers\Portal\AuthController::class, 'code'])->name('code');
+    Route::post('code', [\App\Http\Controllers\Portal\AuthController::class, 'verify'])->middleware('throttle:20,1');
+    Route::get('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'setup'])->name('code.setup');
+    Route::post('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'confirm'])->middleware('throttle:20,1');
+
+    Route::middleware('portal')->controller(\App\Http\Controllers\Portal\PortalController::class)->group(function () {
+        Route::post('sign-out', [\App\Http\Controllers\Portal\AuthController::class, 'logout'])->name('logout');
+        Route::get('/', 'overview')->name('overview');
+        Route::get('customers', 'customers')->name('customers');
+        Route::post('customers', 'storeCustomer')->middleware('throttle:30,1');
+        Route::get('firewalls', 'firewallsPage')->name('firewalls');
+        Route::get('licences', 'licencesPage')->name('licences');
+        Route::post('licences', 'makeKeys')->middleware('throttle:10,1');
+        Route::get('kit', 'kit')->name('kit');
+        Route::get('kit/{asset}', 'kitDownload')->name('kit.download');
+        Route::get('downloads', 'downloads')->name('downloads');
+        Route::get('downloads/{release}', 'download')->middleware('throttle:30,1')->name('download');
+        Route::get('account', 'account')->name('account');
+        Route::post('account/password', 'password')->middleware('throttle:10,1')->name('account.password');
+    });
+});
