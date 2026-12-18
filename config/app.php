@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // The API's own address: there only /api answers (App\Http\Middleware\ApiHostOnly).
+    'api_host' => env('API_HOST', 'api.hibra.org'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone
