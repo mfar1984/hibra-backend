@@ -168,17 +168,19 @@ class Resources
                 'intro' => 'Resellers and installers. Listed partners show in the Partner Locator on hibra.org.',
                 'counts' => ['organisations'], 'order' => ['name', 'asc'], 'search' => ['name', 'email', 'city', 'state'],
                 'filters' => [
-                    'tier' => ['label' => 'Tier', 'options' => $tiers],
+                    'tier' => ['label' => 'Level', 'options' => $tiers],
                     'status' => ['label' => 'Status', 'options' => ['active' => 'Active', 'suspended' => 'Suspended']],
                 ],
                 'columns' => [
-                    ['name', 'Partner', 'strong', 'sub' => 'email'], ['tier', 'Tier', 'pill', 'map' => $blue($tiers)],
-                    ['city', 'City'], ['state', 'State'], ['organisations_count', 'Customers', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes],
+                    ['name', 'Partner', 'strong', 'sub' => 'email'], ['tier', 'Level', 'pill', 'map' => $blue($tiers)],
+                    ['earned', 'Earned', 'pill', 'map' => $blue($tiers)], ['city', 'City'], ['organisations_count', 'Customers', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes],
                     ['status', 'Status', 'pill', 'map' => ['active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'nt']]],
                 ],
                 'fields' => [
                     'name' => ['label' => 'Company', 'rules' => 'required|max:200'],
-                    'tier' => ['label' => 'Tier', 'type' => 'select', 'options' => $tiers, 'rules' => 'required'],
+                    'tier' => ['label' => 'Level', 'type' => 'select', 'options' => $tiers, 'rules' => 'required', 'help' => 'Partners > Levels shows the level each partner has earned'],
+                    'trained_staff' => ['label' => 'Staff who passed Training', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:10000', 'default' => 0],
+                    'own_support' => ['label' => 'Gives its own first-line support', 'type' => 'bool'],
                     'contact_name' => ['label' => 'Person in charge', 'rules' => 'nullable|max:120'],
                     'email' => ['label' => 'E-mail', 'type' => 'email', 'rules' => 'nullable|email|max:250'],
                     'phone' => ['label' => 'Phone', 'rules' => 'nullable|max:40'],
@@ -344,6 +346,7 @@ class Resources
             'state' => $row->last_seen_at ? ($row->online() ? 'online' : 'offline') : 'unknown',
             'licence_state' => $row->licence_id ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
+            'earned' => $row instanceof Models\Partner ? \App\Support\PartnerLevels::earned($row)['level'] : null,
             'reach' => implode(' · ', array_filter([$row->position, $row->phone])) ?: null,
             'where' => implode(', ', array_filter([$row->city, $row->state, $row->country])) ?: null,
             'does' => trim(implode(', ', array_map(fn ($k) => config('partners.activities.'.$k, $k), $row->activities ?? []))

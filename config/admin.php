@@ -28,6 +28,7 @@ return [
         ['title' => 'Partners', 'icon' => 'hand', 'items' => [
             ['title' => 'Partners', 'slug' => 'partners', 'area' => 'partners.partners'],
             ['title' => 'Applications', 'slug' => 'applications', 'area' => 'partners.applications'],
+            ['title' => 'Levels', 'route' => 'admin.levels', 'area' => 'partners.levels'],
             ['title' => 'Marketing Kit', 'slug' => 'kit', 'area' => 'partners.kit'],
         ]],
         ['title' => 'Releases', 'icon' => 'disc', 'items' => [
@@ -66,6 +67,7 @@ return [
         'Partners' => [
             'partners.partners' => 'Partners',
             'partners.applications' => 'Applications',
+            'partners.levels' => 'Levels',
             'partners.kit' => 'Marketing Kit',
         ],
         'Releases' => [

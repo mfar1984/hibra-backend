@@ -31,6 +31,10 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::post('me', [ProfileController::class, 'update'])->name('profile.update');
         Route::post('me/devices/sign-out', [ProfileController::class, 'signOutOthers'])->middleware('throttle:10,1')->name('profile.devices');
 
+        Route::get('partners/levels', [\App\Http\Controllers\Admin\LevelController::class, 'show'])->middleware('admin.can:partners.levels,V')->name('levels');
+        Route::post('partners/levels', [\App\Http\Controllers\Admin\LevelController::class, 'update'])->middleware('admin.can:partners.levels,E');
+        Route::post('partners/{partner}/level', [\App\Http\Controllers\Admin\LevelController::class, 'apply'])->middleware('admin.can:partners.partners,E')->name('levels.apply');
+
         foreach (['general', 'integration'] as $page) {
             Route::get("system/$page", [SettingsController::class, 'show'])->defaults('page', $page)->middleware("admin.can:system.$page,V")->name($page);
             Route::post("system/$page", [SettingsController::class, 'update'])->defaults('page', $page)->middleware("admin.can:system.$page,E");

@@ -55,6 +55,12 @@ class TopBar
                 $n->push(['at' => $a->created_at, 'text' => 'New partner application from '.$a->company, 'where' => 'Partners', 'href' => route('admin.r.index', ['applications', 'status' => 'new']), 'kind' => 'blue', 'icon' => 'hand']);
             }
         }
+        if ($me->allows('partners.levels', 'V')) {
+            $moves = \App\Support\PartnerLevels::changes();
+            if ($moves->isNotEmpty()) {
+                $n->push(['at' => now()->startOfDay(), 'text' => $moves->count().' '.($moves->count() === 1 ? 'partner has' : 'partners have').' earned a different level', 'where' => 'Partners', 'href' => route('admin.levels'), 'kind' => 'blue', 'icon' => 'hand']);
+            }
+        }
         if ($me->allows('firewalls.trials', 'V')) {
             foreach (self::trialsEnding()->orderBy('trial_ends_at')->limit(5)->get() as $f) {
                 $n->push(['at' => $f->trial_ends_at->copy()->subDays(7), 'text' => 'Trial for '.($f->hostname ?: $f->uid).' ends '.$f->trial_ends_at->diffForHumans(), 'where' => 'Firewalls', 'href' => route('admin.r.index', 'trials'), 'kind' => 'warn', 'icon' => 'clock']);
