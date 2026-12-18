@@ -59,7 +59,7 @@ class SettingsController extends Controller
                 'url' => 'nullable|url|max:250',
                 'number' => 'nullable|integer|min:'.($f['min'] ?? 0).'|max:'.($f['max'] ?? 999999),
                 'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-                'select' => 'nullable|in:'.implode(',', array_keys($f['options'])),
+                'select' => ['nullable', \Illuminate\Validation\Rule::in(array_map('strval', array_keys($f['options'])))],
                 'timezone' => 'nullable|timezone:all',
                 'textarea' => 'nullable|string|max:2000',
                 default => 'nullable|string|max:250',

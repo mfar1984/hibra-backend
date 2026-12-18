@@ -17,6 +17,9 @@
             @switch($type)
                 @case('textarea')<textarea id="{{ $k }}" name="{{ $k }}" rows="{{ $f['rows'] ?? 3 }}">{{ $val }}</textarea>@break
                 @case('select')<select id="{{ $k }}" name="{{ $k }}">@foreach ($f['options'] as $ov => $ol)<option value="{{ $ov }}" @selected((string) $val === (string) $ov)>{{ $ol }}</option>@endforeach</select>@break
+                @case('country')<select id="{{ $k }}" name="{{ $k }}"><option value="">Choose a country</option>
+                    @if ($val && ! in_array($val, config('countries'), true))<option value="{{ $val }}" selected>{{ $val }} (not in the list; choose one)</option>@endif
+                    @foreach (config('countries') as $c)<option @selected($val === $c)>{{ $c }}</option>@endforeach</select>@break
                 @case('belongs')<select id="{{ $k }}" name="{{ $k }}"><option value="">None</option>@foreach ($options[$k] as $ov => $ol)<option value="{{ $ov }}" @selected((string) $val === (string) $ov)>{{ $ol }}</option>@endforeach</select>@break
                 @case('bool')<label class="check"><input type="hidden" name="{{ $k }}" value="0"><input id="{{ $k }}" type="checkbox" name="{{ $k }}" value="1" @checked($val)> On</label>@break
                 @case('date')<input id="{{ $k }}" type="date" name="{{ $k }}" value="{{ $val instanceof \Carbon\CarbonInterface ? $val->format('Y-m-d') : $val }}">@break

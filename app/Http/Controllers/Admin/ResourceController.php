@@ -164,6 +164,9 @@ class ResourceController extends Controller
                 $rule[] = 'exists:'.(new $f['model'])->getTable().',id';
             } elseif ($type === 'select') {
                 $rule[] = 'in:'.implode(',', array_keys($f['options']));
+            } elseif ($type === 'country') {
+                // A name saved before the list came in may stay; any new one must come from the list.
+                $rule[] = \Illuminate\Validation\Rule::in(array_filter([...config('countries'), $row->exists ? $row->getOriginal($k) : null]));
             } elseif ($type === 'bool') {
                 $rule = ['nullable', 'boolean'];
             } elseif ($type === 'file') {

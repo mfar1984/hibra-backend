@@ -20,7 +20,7 @@ return [
             'site.date_format' => ['label' => 'Date format', 'type' => 'select', 'default' => 'j M Y', 'options' => ['j M Y' => '18 Dec 2026', 'd/m/Y' => '18/12/2026', 'Y-m-d' => '2026-12-18', 'm/d/Y' => '12/18/2026']],
             'site.time_format' => ['label' => 'Time format', 'type' => 'select', 'default' => 'H:i', 'options' => ['H:i' => '24-hour (21:05)', 'g:i A' => '12-hour (9:05 PM)']],
             'site.per_page' => ['label' => 'Rows per page', 'help' => 'In every list', 'type' => 'select', 'default' => '25', 'options' => ['25' => '25', '50' => '50', '100' => '100']],
-            'site.country' => ['label' => 'Default country', 'help' => 'Filled in on new customers and partners', 'default' => 'Malaysia'],
+            'site.country' => ['label' => 'Default country', 'help' => 'Filled in on new customers and partners', 'type' => 'select', 'options' => array_combine(require __DIR__.'/countries.php', require __DIR__.'/countries.php'), 'default' => 'Malaysia'],
             '#company' => ['heading' => 'Manufacturer', 'help' => 'The company that sells HibraOS, as printed on licences and the website.'],
             'manufacturer.name' => ['label' => 'Company name', 'default' => $m['name']],
             'manufacturer.registration' => ['label' => 'Registration number', 'default' => $m['registration']],

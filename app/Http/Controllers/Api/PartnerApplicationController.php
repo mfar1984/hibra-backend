@@ -20,7 +20,7 @@ class PartnerApplicationController extends Controller
         $d = $request->validate([
             'company' => 'required|string|max:160',
             'registration' => 'nullable|string|max:80',
-            'country' => 'required|string|max:80',
+            'country' => ['required', Rule::in(config('countries'))],
             'state' => 'nullable|string|max:80',
             'city' => 'nullable|string|max:80',
             'website' => 'nullable|url:http,https|max:200',
