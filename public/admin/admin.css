@@ -19,14 +19,14 @@ svg { width: 17px; height: 17px; flex: none; }
 .nav { padding: 4px 0 12px; }
 .it, .grp { display: flex; align-items: center; gap: 10px; width: calc(100% - 20px); margin: 1px 10px; padding: 8px 10px; border-radius: 6px; color: #c9d7f5; font: inherit; text-align: left; background: none; border: 0; cursor: pointer; text-decoration: none !important; }
 .it:hover { background: #ffffff12; color: #fff; }
-.grp { color: #fff; font-size: 13.5px; font-weight: 600; cursor: default; margin-top: 12px; }
+.grp { color: #fff; font-size: 13.5px; font-weight: 600; cursor: default; margin-top: 6px; padding-top: 5px; padding-bottom: 3px; }
 .grp svg { color: #9fb4dc; }
 .grp span { flex: 1; }
 .nav .sub { position: relative; }
 .nav .sub::before { content: ''; position: absolute; left: 28px; top: 2px; bottom: 2px; width: 1px; background: #ffffff22; }
-.sub .it { position: relative; width: calc(100% - 50px); margin-left: 40px; padding-left: 10px; color: #b4c5e8; }
+.sub .it { position: relative; width: calc(100% - 50px); margin-left: 40px; padding: 3px 10px; font-size: 13px; line-height: 1.5; color: #b4c5e8; }
 .it.on { background: #2468f2; color: #fff; font-weight: 600; }
-.sub .it.on::before { content: ''; position: absolute; left: -12.5px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: #8db4ff; }
+.sub .it.on::before { content: ''; position: absolute; left: -12.5px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: #8db4ff; }
 .top svg { color: #9fb4dc; } .top.on svg { color: #fff; }
 .side-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 12px 10px 12px 14px; border-top: 1px solid #ffffff1a; }
 .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; text-decoration: none !important; padding: 4px; border-radius: 6px; }
@@ -324,3 +324,6 @@ table.lv td:nth-child(4) { width: 150px; }
 table.lv textarea { min-height: 38px; }
 .lv-note { display: block; margin-top: 6px; font-size: 12px; color: #8a9bab; }
 td.muted { color: #8a9bab; }
+
+/* The sidebar scrolls without a wide grey bar beside the menu. */
+.side { scrollbar-width: thin; scrollbar-color: #ffffff26 transparent; }
