@@ -114,3 +114,11 @@ if (sbox) {
         } else if (e.key === 'Escape') { closePops(null); }
     });
 }
+// Lists with their name inside the box: as wide as the chosen option, not the longest.
+const fit = (s) => {
+    const c = fit.c || (fit.c = document.createElement('canvas').getContext('2d'));
+    const st = getComputedStyle(s);
+    c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    s.style.width = Math.ceil(c.measureText(s.options[s.selectedIndex]?.text || '').width + 32) + 'px';
+};
+document.querySelectorAll('.sel select').forEach((s) => { fit(s); s.addEventListener('change', () => fit(s)); });

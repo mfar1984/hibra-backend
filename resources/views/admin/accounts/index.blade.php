@@ -10,15 +10,17 @@
 @include('admin.partials.tabs', ['items' => $items, 'on' => $kind])
 <form class="tools" method="get">
     <input type="hidden" name="kind" value="{{ $kind }}">
-    <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name, e-mail{{ $team ? '' : ' or organisation' }}">
+    <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name, e-mail{{ $team ? '' : ' or organisation' }}" aria-label="Search">
+    <span class="grow"></span>
     @if ($team)
-    <select name="role" data-submit><option value="">Role: all</option>@foreach ($roles as $r)<option value="{{ $r->id }}" @selected(request('role') == $r->id)>{{ $r->name }}</option>@endforeach</select>
+        @include('admin.partials.sel', ['label' => 'Role', 'name' => 'role', 'value' => request('role', ''), 'options' => ['' => 'All'] + $roles->pluck('name', 'id')->all()])
     @endif
-    <select name="status" data-submit><option value="">Status: all</option><option value="active" @selected(request('status') === 'active')>Active</option><option value="suspended" @selected(request('status') === 'suspended')>Suspended</option></select>
-    <button class="ghost">Search</button>
+    @include('admin.partials.sel', ['label' => 'Status', 'name' => 'status', 'value' => request('status', ''), 'options' => ['' => 'All', 'active' => 'Active', 'suspended' => 'Suspended']])
+    @include('admin.partials.sel', ['label' => 'Sort', 'name' => 'order', 'value' => $sort['key'].'.'.$sort['dir'], 'options' => \App\Admin\Sorter::options($sort['keys'])])
+    <button class="hide" tabindex="-1">Search</button>
 </form>
 <table>
-    <thead><tr><th>Name</th>@if ($team)<th>Role</th><th>Code app</th>@else<th>Organisation</th><th>Phone</th>@endif<th>Last sign-in</th><th>Status</th><th></th></tr></thead>
+    <thead><tr>@include('admin.partials.th', ['key' => 'name', 'label' => 'Name'])@if ($team)@include('admin.partials.th', ['key' => 'role_id', 'label' => 'Role'])@include('admin.partials.th', ['key' => 'two_factor_confirmed_at', 'label' => 'Code app'])@else @include('admin.partials.th', ['key' => 'organisation', 'label' => 'Organisation'])@include('admin.partials.th', ['key' => 'phone', 'label' => 'Phone'])@endif @include('admin.partials.th', ['key' => 'last_login_at', 'label' => 'Last sign-in'])@include('admin.partials.th', ['key' => 'status', 'label' => 'Status'])<th></th></tr></thead>
     <tbody>
     @forelse ($users as $u)
         <tr>
@@ -38,5 +40,5 @@
     @endforelse
     </tbody>
 </table>
-@if ($users->hasPages())<div class="pager">{{ $users->links('admin.partials.pager') }}</div>@endif
+@if ($users->total())<div class="pager">{{ $users->links('admin.partials.pager') }}</div>@endif
 @endsection

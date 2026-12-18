@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\Resources;
+use App\Admin\Sorter;
 use App\Http\Controllers\Controller;
 use App\Models\Advisory;
 use App\Support\Audit;
@@ -44,10 +45,14 @@ class ResourceController extends Controller
             }
         }
         [$col, $dir] = $r['order'] ?? ['id', 'desc'];
+        $keys = Sorter::resourceKeys($r);
+        $sort = Sorter::read($request, $keys, isset($keys[$col]) ? $col : '', $dir);
+        $sort['key'] !== '' ? Sorter::applyResource($q, $keys, $sort) : $q->orderBy($col, $dir);
 
         return view('admin.resource.index', [
             'r' => $r,
-            'rows' => $q->orderBy($col, $dir)->orderByDesc('id')->paginate(25)->withQueryString(),
+            'sort' => $sort,
+            'rows' => $q->orderByDesc($q->getModel()->getTable().'.id')->paginate(25)->withQueryString(),
             'tabs' => $this->tabs($r),
         ]);
     }

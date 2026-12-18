@@ -93,7 +93,7 @@
     @endforelse
     </tbody>
 </table>
-@if ($rows->hasPages())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
+@if ($rows->total())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
 
 @else
 <table>
@@ -108,6 +108,6 @@
     @endforelse
     </tbody>
 </table>
-@if ($rows->hasPages())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
+@if ($rows->total())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
 @endif
 @endsection

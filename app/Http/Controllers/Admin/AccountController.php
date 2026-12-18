@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\Sorter;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
@@ -18,8 +19,12 @@ class AccountController extends Controller
         $kind = $request->query('kind', 'administrator');
         abort_unless(isset($kinds[$kind]), 404);
 
+        $team = in_array($kind, ['administrator', 'staff'], true);
+        $sort = Sorter::read($request, $team
+            ? ['name' => ['Name', 'text'], 'role_id' => ['Role', 'text'], 'two_factor_confirmed_at' => ['Code app', 'date'], 'last_login_at' => ['Last sign-in', 'date'], 'status' => ['Status', 'text']]
+            : ['name' => ['Name', 'text'], 'organisation' => ['Organisation', 'text'], 'phone' => ['Phone', 'text'], 'last_login_at' => ['Last sign-in', 'date'], 'status' => ['Status', 'text']], 'name', 'asc');
         $q = User::with('role')->where('kind', $kind);
-        if ($s = trim((string) $request->query('q'))) {
+        if ($s = addcslashes(trim((string) $request->query('q')), '%_\\')) {
             $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('email', 'like', "%$s%")->orWhere('organisation', 'like', "%$s%"));
         }
         if ($r = $request->query('role')) {
@@ -33,7 +38,8 @@ class AccountController extends Controller
             'kinds' => $kinds,
             'kind' => $kind,
             'counts' => User::selectRaw('kind, count(*) n')->groupBy('kind')->pluck('n', 'kind'),
-            'users' => $q->orderBy('name')->paginate(25)->withQueryString(),
+            'sort' => $sort,
+            'users' => $q->orderBy($sort['key'], $sort['dir'])->orderBy('id')->paginate(25)->withQueryString(),
             'roles' => Role::orderBy('id')->get(),
         ]);
     }

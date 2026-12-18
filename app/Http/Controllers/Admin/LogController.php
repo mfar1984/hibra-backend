@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\Sorter;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\SecurityLog;
@@ -29,6 +30,8 @@ class LogController extends Controller
 
         return view('admin.system.logs', [
             'tab' => $tab,
+            'sort' => $this->sort($request, $tab),
+            'totals' => ['audit' => AuditLog::count(), 'security' => SecurityLog::count()],
             'rows' => $this->query($request, $tab)->paginate(50)->withQueryString(),
             'people' => User::where('kind', '!=', 'customer')->orderBy('name')->get(['id', 'name']),
             'areas' => collect(config('admin.areas'))->collapse(),
@@ -60,17 +63,27 @@ class LogController extends Controller
         }, "hibra-{$tab}-log-".now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
+    private function sort(Request $request, string $tab): array
+    {
+        $keys = $tab === 'audit'
+            ? ['created_at' => ['Time', 'date'], 'user_name' => ['Who', 'text'], 'action' => ['Action', 'text'], 'area' => ['Area', 'text'], 'subject' => ['What', 'text'], 'ip' => ['From', 'text']]
+            : ['created_at' => ['Time', 'date'], 'email' => ['E-mail', 'text'], 'event' => ['Event', 'text'], 'ip' => ['From', 'text']];
+
+        return Sorter::read($request, $keys, 'created_at', 'desc');
+    }
+
     private function query(Request $request, string $tab)
     {
         $days = (int) $request->query('days', 7);
-        $q = ($tab === 'audit' ? AuditLog::query() : SecurityLog::query())->latest('id');
+        $sort = $this->sort($request, $tab);
+        $q = ($tab === 'audit' ? AuditLog::query() : SecurityLog::query())->orderBy($sort['key'], $sort['dir'])->orderBy('id', $sort['dir']);
         if ($days > 0) {
             $q->where('created_at', '>=', now()->subDays($days));
         }
         if ($who = $request->query('who')) {
             $q->where('user_id', $who);
         }
-        if ($s = trim((string) $request->query('q'))) {
+        if ($s = addcslashes(trim((string) $request->query('q')), '%_\\')) {
             $q->where(fn ($w) => $tab === 'audit'
                 ? $w->where('subject', 'like', "%$s%")->orWhere('user_name', 'like', "%$s%")->orWhere('ip', 'like', "%$s%")
                 : $w->where('email', 'like', "%$s%")->orWhere('ip', 'like', "%$s%"));

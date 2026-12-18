@@ -9,14 +9,15 @@
 @php $me = auth()->user(); $canEdit = $me->allows($r['area'], 'E'); $acts = $r['actions']; @endphp
 @if ($tabs)@include('admin.partials.tabs', ['items' => $tabs, 'on' => $r['slug']])@endif
 <form class="tools" method="get">
-    @if ($r['search'])<input type="search" name="q" value="{{ request('q') }}" placeholder="Search">@endif
+    @if ($r['search'])<input type="search" name="q" value="{{ request('q') }}" placeholder="Search {{ strtolower($r['title']) }}" aria-label="Search">@endif
+    <span class="grow"></span>
     @foreach ($r['filters'] as $col => $f)
-        <select name="{{ $col }}" data-submit><option value="">{{ $f['label'] }}: all</option>@foreach ($f['options'] as $ov => $ol)<option value="{{ $ov }}" @selected(request($col) === (string) $ov)>{{ $ol }}</option>@endforeach</select>
+        @include('admin.partials.sel', ['label' => $f['label'], 'name' => $col, 'value' => request($col, ''), 'options' => ['' => 'All'] + $f['options']])
     @endforeach
-    @if ($r['search'] || $r['filters'])<button class="ghost">Search</button>@endif
-    @if (in_array('prune', $acts) && $me->allows($r['area'], 'D'))
-        <span class="grow"></span>
+    @if ($sort['keys'])
+        @include('admin.partials.sel', ['label' => 'Sort', 'name' => 'order', 'value' => $sort['key'] === '' ? '' : $sort['key'].'.'.$sort['dir'], 'options' => ($sort['key'] === '' ? ['' => 'Default'] : []) + \App\Admin\Sorter::options($sort['keys'])])
     @endif
+    <button class="hide" tabindex="-1">Search</button>
 </form>
 @if (in_array('prune', $acts) && $me->allows($r['area'], 'D'))
 <form class="tools" method="post" action="{{ route('admin.act.prune') }}" data-confirm="Remove reports not seen in that many days?">
@@ -27,7 +28,7 @@
 @endif
 <div class="scroll">
 <table>
-    <thead><tr>@foreach ($r['columns'] as $c)<th>{{ $c[1] }}</th>@endforeach<th></th></tr></thead>
+    <thead><tr>@foreach ($r['columns'] as $c)@include('admin.partials.th', ['key' => $c[0], 'label' => $c[1]])@endforeach<th></th></tr></thead>
     <tbody>
     @forelse ($rows as $row)
         <tr>
@@ -62,5 +63,5 @@
     </tbody>
 </table>
 </div>
-@if ($rows->hasPages())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
+@if ($rows->total())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
 @endsection
