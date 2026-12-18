@@ -26,11 +26,15 @@
             @if (isset($g['route']))
                 <a class="it top {{ request()->routeIs($g['route']) ? 'on' : '' }}" href="{{ route($g['route']) }}">@include('admin.partials.icon', ['name' => $g['icon']]){{ $g['title'] }}</a>
             @else
-                @php $open = collect($g['items'])->contains(fn ($i) => request()->routeIs($i['route'].'*')); @endphp
+                @php
+                    $slugNow = request()->route('slug');
+                    $isOn = fn ($i) => isset($i['slug']) ? ($slugNow === $i['slug'] || in_array($slugNow, \App\Admin\Resources::all()[$i['slug']]['tabs'] ?? [], true)) : request()->routeIs($i['route'].'*');
+                    $open = collect($g['items'])->contains($isOn);
+                @endphp
                 <button type="button" class="grp {{ $open ? 'open' : '' }}" aria-expanded="{{ $open ? 'true' : 'false' }}">@include('admin.partials.icon', ['name' => $g['icon']])<span>{{ $g['title'] }}</span></button>
                 <div class="sub" @unless ($open) hidden @endunless>
                     @foreach ($g['items'] as $i)
-                        <a class="it {{ request()->routeIs($i['route'].'*') ? 'on' : '' }}" href="{{ route($i['route']) }}">{{ $i['title'] }}</a>
+                        <a class="it {{ $isOn($i) ? 'on' : '' }}" href="{{ isset($i['slug']) ? route('admin.r.index', $i['slug']) : route($i['route']) }}">{{ $i['title'] }}</a>
                     @endforeach
                 </div>
             @endif

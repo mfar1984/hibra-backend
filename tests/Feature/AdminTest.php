@@ -92,8 +92,9 @@ class AdminTest extends TestCase
     {
         $su = $this->member();
         $support = Role::where('name', 'Support')->first();
-        $this->signedIn($su)->put($this->url('system/roles'), ['p' => [$support->id => ['system.logging' => ['E' => 1]]]])->assertSessionHas('ok');
+        $this->signedIn($su)->put($this->url('system/roles'), ['p' => [$support->id => ['_seen' => 1, 'system.logging' => ['E' => 1]]]])->assertSessionHas('ok');
         $this->assertSame(['system.logging' => 'VE'], $support->fresh()->permissions);
+        $this->assertNotEmpty(Role::where('name', 'Viewer')->first()->permissions);   // roles not on the form stay
         $this->assertTrue(Role::where('locked', true)->first()->allows('system.roles', 'D'));
         $this->assertStringContainsString('Role Support', AuditLog::latest('id')->first()->subject);
     }

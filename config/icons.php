@@ -15,4 +15,9 @@ return [
     'shield' => '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/>',
     'alert' => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
     'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    'building' => '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2"/>',
+    'hand' => '<path d="M2 11l5-5 5 4 5-4 5 5-7 7a2 2 0 01-3 0l-4-4"/>',
+    'disc' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+    'map' => '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+    'notes' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
 ];

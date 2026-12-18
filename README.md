@@ -17,6 +17,19 @@ Built so far: the admin's System pages.
 - **Logging**: Audit Log and Security Log, filters, CSV export. Lines cannot
   be changed or deleted.
 
+Also in the admin, each a list with search, filters, add and edit:
+
+- **Firewalls**: all firewalls, activations (licence keys and history),
+  trials (extend or end; the network is never cut off), public names sent to
+  Cloudflare on the admin's press.
+- **Customers**: organisations and their contacts.
+- **Partners**: partners, applications (approve makes a partner), marketing
+  kit files (private, downloaded through the admin).
+- **Releases**: ISO files with SHA-256, and downloads.
+- **Threat Map**: data shared by firewalls whose owners turned sharing on,
+  and those sources.
+- **Content**: security advisories and release notes.
+
 The admin is not at `/admin`: it sits on the path set by `ADMIN_PATH`. The
 root of the portal answers 404 until the partner and customer areas exist.
 

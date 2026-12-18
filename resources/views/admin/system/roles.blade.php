@@ -26,7 +26,7 @@
             <tr>
                 <td>{{ $label }}</td>
                 @foreach ($roles as $r)
-                <td class="c"><span class="acts">
+                <td class="c">@if ($loop->parent->first && $loop->parent->parent->first && ! $r->locked)<input type="hidden" name="p[{{ $r->id }}][_seen]" value="1">@endif<span class="acts">
                     @foreach ($names as $l => $word)
                         @php $on = $r->allows($area, $l); @endphp
                         <label class="k" title="{{ $word }}"><input type="checkbox" name="p[{{ $r->id }}][{{ $area }}][{{ $l }}]" value="1" @checked($on) @disabled($r->locked || ! $canEdit) aria-label="{{ $r->name }}: {{ $word }} {{ $label }}"><span>{{ $l }}</span></label>

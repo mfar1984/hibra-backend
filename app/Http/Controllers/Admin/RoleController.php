@@ -25,6 +25,9 @@ class RoleController extends Controller
         $grid = (array) $request->input('p', []);
         $changed = [];
         foreach (Role::where('locked', false)->get() as $role) {
+            if (empty($grid[$role->id]['_seen'])) {
+                continue;   // only roles that were on the page
+            }
             $new = [];
             foreach ($areas as $area) {
                 $letters = '';

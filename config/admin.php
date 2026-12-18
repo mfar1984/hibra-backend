@@ -12,6 +12,33 @@ return [
     // Sidebar: groups fold; a page shows only to roles that may view its area.
     'menu' => [
         ['title' => 'Overview', 'icon' => 'home', 'route' => 'admin.overview'],
+        ['title' => 'Firewalls', 'icon' => 'shield', 'items' => [
+            ['title' => 'All firewalls', 'slug' => 'firewalls', 'area' => 'firewalls.all'],
+            ['title' => 'Activations', 'slug' => 'licences', 'area' => 'firewalls.activations'],
+            ['title' => 'Trials', 'slug' => 'trials', 'area' => 'firewalls.trials'],
+            ['title' => 'Public names', 'slug' => 'public-names', 'area' => 'firewalls.names'],
+        ]],
+        ['title' => 'Customers', 'icon' => 'building', 'items' => [
+            ['title' => 'Organisations', 'slug' => 'organisations', 'area' => 'customers.organisations'],
+            ['title' => 'Contacts', 'slug' => 'contacts', 'area' => 'customers.contacts'],
+        ]],
+        ['title' => 'Partners', 'icon' => 'hand', 'items' => [
+            ['title' => 'Partners', 'slug' => 'partners', 'area' => 'partners.partners'],
+            ['title' => 'Applications', 'slug' => 'applications', 'area' => 'partners.applications'],
+            ['title' => 'Marketing Kit', 'slug' => 'kit', 'area' => 'partners.kit'],
+        ]],
+        ['title' => 'Releases', 'icon' => 'disc', 'items' => [
+            ['title' => 'ISO files', 'slug' => 'releases', 'area' => 'releases.iso'],
+            ['title' => 'Downloads', 'slug' => 'downloads', 'area' => 'releases.downloads'],
+        ]],
+        ['title' => 'Threat Map', 'icon' => 'map', 'items' => [
+            ['title' => 'Shared data', 'slug' => 'threats', 'area' => 'threats.shared'],
+            ['title' => 'Sources', 'slug' => 'sources', 'area' => 'threats.sources'],
+        ]],
+        ['title' => 'Content', 'icon' => 'notes', 'items' => [
+            ['title' => 'Security Advisories', 'slug' => 'advisories', 'area' => 'content.advisories'],
+            ['title' => 'Release Notes', 'slug' => 'notes', 'area' => 'content.notes'],
+        ]],
         ['title' => 'System', 'icon' => 'gear', 'items' => [
             ['title' => 'General', 'icon' => 'gear', 'route' => 'admin.general', 'area' => 'system.general'],
             ['title' => 'Integration', 'icon' => 'plug', 'route' => 'admin.integration', 'area' => 'system.integration'],
@@ -23,6 +50,33 @@ return [
 
     // Rows of the roles matrix, grouped as in the sidebar.
     'areas' => [
+        'Firewalls' => [
+            'firewalls.all' => 'All firewalls',
+            'firewalls.activations' => 'Activations',
+            'firewalls.trials' => 'Trials',
+            'firewalls.names' => 'Public names',
+        ],
+        'Customers' => [
+            'customers.organisations' => 'Organisations',
+            'customers.contacts' => 'Contacts',
+        ],
+        'Partners' => [
+            'partners.partners' => 'Partners',
+            'partners.applications' => 'Applications',
+            'partners.kit' => 'Marketing Kit',
+        ],
+        'Releases' => [
+            'releases.iso' => 'ISO files',
+            'releases.downloads' => 'Downloads',
+        ],
+        'Threat Map' => [
+            'threats.shared' => 'Shared data',
+            'threats.sources' => 'Sources',
+        ],
+        'Content' => [
+            'content.advisories' => 'Security Advisories',
+            'content.notes' => 'Release Notes',
+        ],
         'System' => [
             'system.general' => 'General',
             'system.integration' => 'Integration',

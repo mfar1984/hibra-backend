@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\ActionController;
+use App\Http\Controllers\Admin\ResourceController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\OverviewController;
@@ -53,5 +55,24 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
 
         Route::get('system/logging', [LogController::class, 'index'])->middleware('admin.can:system.logging,V')->name('logs');
         Route::get('system/logging/export', [LogController::class, 'export'])->middleware('admin.can:system.logging,V')->name('logs.export');
+
+        // Firewalls, Customers, Partners, Releases, Threat Map and Content:
+        // one list-and-form engine (App\Admin\Resources), plus page buttons.
+        Route::post('firewalls/activations/{licence}/suspend', [ActionController::class, 'suspend'])->name('act.suspend');
+        Route::post('firewalls/trials/{firewall}/extend', [ActionController::class, 'extend'])->name('act.extend');
+        Route::post('firewalls/trials/{firewall}/end', [ActionController::class, 'end'])->name('act.end');
+        Route::post('firewalls/public-names/{name}/sync', [ActionController::class, 'sync'])->name('act.sync');
+        Route::post('partners/applications/{application}/approve', [ActionController::class, 'approve'])->name('act.approve');
+        Route::post('partners/applications/{application}/reject', [ActionController::class, 'reject'])->name('act.reject');
+        Route::get('partners/kit/{asset}/download', [ActionController::class, 'download'])->name('act.download');
+        Route::post('threats/shared/prune', [ActionController::class, 'prune'])->name('act.prune');
+
+        $slugs = array_keys(\App\Admin\Resources::all());
+        Route::get('{slug}', [ResourceController::class, 'index'])->whereIn('slug', $slugs)->name('r.index');
+        Route::get('{slug}/new', [ResourceController::class, 'create'])->whereIn('slug', $slugs)->name('r.create');
+        Route::post('{slug}', [ResourceController::class, 'store'])->whereIn('slug', $slugs)->name('r.store');
+        Route::get('{slug}/{id}', [ResourceController::class, 'edit'])->whereIn('slug', $slugs)->whereNumber('id')->name('r.edit');
+        Route::put('{slug}/{id}', [ResourceController::class, 'update'])->whereIn('slug', $slugs)->whereNumber('id')->name('r.update');
+        Route::delete('{slug}/{id}', [ResourceController::class, 'destroy'])->whereIn('slug', $slugs)->whereNumber('id')->name('r.destroy');
     });
 });

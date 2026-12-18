@@ -189,3 +189,12 @@ input.code { font-size: 22px; letter-spacing: .3em; text-align: center; font-fam
     .tools input[type=search], .tools input[name=name] { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* list-and-form pages */
+.row-acts { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.row-acts form { display: inline-flex; gap: 4px; margin: 0; }
+select.sm { height: 28px; min-height: 0; padding: 0 6px; font-size: 12.5px; width: auto; }
+.clip { display: block; max-width: 340px; color: #4a5866; }
+input.monoin { font-family: ui-monospace, Consolas, monospace; }
+.tools .dim { font-size: 13px; }
+td b { font-weight: 600; }

@@ -1,0 +1,66 @@
+@extends('admin.layout')
+@section('group', $r['group'])
+@section('title', $r['title'])
+@section('intro', $r['intro'])
+@section('actions')
+    @if (! $r['readonly'] && auth()->user()->allows($r['area'], 'C'))<a class="btn" href="{{ route('admin.r.create', $r['slug']) }}">Add {{ $r['single'] }}</a>@endif
+@endsection
+@section('content')
+@php $me = auth()->user(); $canEdit = $me->allows($r['area'], 'E'); $acts = $r['actions']; @endphp
+@if ($tabs)@include('admin.partials.tabs', ['items' => $tabs, 'on' => $r['slug']])@endif
+<form class="tools" method="get">
+    @if ($r['search'])<input type="search" name="q" value="{{ request('q') }}" placeholder="Search">@endif
+    @foreach ($r['filters'] as $col => $f)
+        <select name="{{ $col }}" data-submit><option value="">{{ $f['label'] }}: all</option>@foreach ($f['options'] as $ov => $ol)<option value="{{ $ov }}" @selected(request($col) === (string) $ov)>{{ $ol }}</option>@endforeach</select>
+    @endforeach
+    @if ($r['search'] || $r['filters'])<button class="ghost">Search</button>@endif
+    @if (in_array('prune', $acts) && $me->allows($r['area'], 'D'))
+        <span class="grow"></span>
+    @endif
+</form>
+@if (in_array('prune', $acts) && $me->allows($r['area'], 'D'))
+<form class="tools" method="post" action="{{ route('admin.act.prune') }}" data-confirm="Remove reports not seen in that many days?">
+    @csrf <span class="dim">Keep the map current: remove reports not seen for</span>
+    <select name="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">a year</option></select>
+    <button class="ghost">Remove old reports</button>
+</form>
+@endif
+<div class="scroll">
+<table>
+    <thead><tr>@foreach ($r['columns'] as $c)<th>{{ $c[1] }}</th>@endforeach<th></th></tr></thead>
+    <tbody>
+    @forelse ($rows as $row)
+        <tr>
+            @foreach ($r['columns'] as $c)<td class="{{ ($c[2] ?? '') === 'wrap' ? 'wrap' : '' }}">@include('admin.resource.cell', ['c' => $c, 'row' => $row])</td>@endforeach
+            <td class="right"><span class="row-acts">
+                @if (in_array('suspend', $acts) && $canEdit)
+                    <form method="post" action="{{ route('admin.act.suspend', $row) }}" data-confirm="{{ $row->status === 'suspended' ? 'Lift the suspension of' : 'Suspend' }} {{ $row->key }}?">@csrf<button class="ghost sm {{ $row->status === 'suspended' ? '' : 'danger' }}">{{ $row->status === 'suspended' ? 'Lift' : 'Suspend' }}</button></form>
+                @endif
+                @if (in_array('extend', $acts) && $canEdit)
+                    <form method="post" action="{{ route('admin.act.extend', $row) }}" class="inline">@csrf<select name="days" class="sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select><button class="ghost sm">Extend</button></form>
+                    @if ($row->trial_ends_at?->isFuture())<form method="post" action="{{ route('admin.act.end', $row) }}" data-confirm="End the trial of {{ $row->hostname ?? $row->uid }} now?">@csrf<button class="ghost sm danger">End</button></form>@endif
+                @endif
+                @if (in_array('sync', $acts) && $canEdit)
+                    <form method="post" action="{{ route('admin.act.sync', $row) }}" @if ($row->message) title="{{ $row->message }}" @endif>@csrf<button class="ghost sm">Send to Cloudflare</button></form>
+                @endif
+                @if (in_array('approve', $acts) && $canEdit && $row->status === 'new')
+                    <form method="post" action="{{ route('admin.act.approve', $row) }}" data-confirm="Make {{ $row->company }} a partner?">@csrf<button class="ghost sm">Approve</button></form>
+                    <form method="post" action="{{ route('admin.act.reject', $row) }}" data-confirm="Turn down {{ $row->company }}?">@csrf<button class="ghost sm danger">Turn down</button></form>
+                @endif
+                @if (in_array('download', $acts) && $row->file_path)
+                    <a class="ghost sm" href="{{ route('admin.act.download', $row) }}">Download</a>
+                @endif
+                @if (! $r['readonly'] && $canEdit)<a class="ghost sm" href="{{ route('admin.r.edit', [$r['slug'], $row->id]) }}">Edit</a>@endif
+            </span></td>
+        </tr>
+    @empty
+        <tr><td colspan="{{ count($r['columns']) + 1 }}" class="empty">
+            @if (request()->hasAny(array_merge(['q'], array_keys($r['filters']))))Nothing matches. Clear the search to see everything.
+            @else{{ __('admin.empty.'.$r['slug']) }}@endif
+        </td></tr>
+    @endforelse
+    </tbody>
+</table>
+</div>
+@if ($rows->hasPages())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
+@endsection
