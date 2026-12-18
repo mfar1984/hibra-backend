@@ -38,6 +38,7 @@ if (kind) {
         const team = ['administrator', 'staff'].includes(kind.value);
         document.querySelectorAll('[data-team]').forEach((r) => { r.hidden = !team; });
         document.querySelectorAll('[data-outside]').forEach((r) => { r.hidden = team; });
+        document.querySelectorAll('[data-for]').forEach((r) => { r.hidden = r.dataset.for !== kind.value; });
     };
     kind.addEventListener('change', sync);
     sync();

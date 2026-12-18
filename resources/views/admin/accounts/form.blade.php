@@ -18,7 +18,14 @@
             @if ($self)<input type="hidden" name="role_id" value="{{ $user->role_id }}">@endif
             @error('role_id')<p class="err">{{ $message }}</p>@enderror
         </div></div>
-        <div class="row" data-outside><label for="organisation">Organisation</label><div><input id="organisation" name="organisation" value="{{ old('organisation', $user->organisation) }}" maxlength="200"></div></div>
+        <div class="row" data-for="partner"><label for="partner_id">Partner company<small>What they see and sell for in the portal</small></label><div>
+            <select id="partner_id" name="partner_id"><option value="">Choose a partner</option>@foreach (\App\Models\Partner::orderBy('name')->pluck('name', 'id') as $id => $n)<option value="{{ $id }}" @selected((string) old('partner_id', $user->partner_id) === (string) $id)>{{ $n }}</option>@endforeach</select>
+            @error('partner_id')<p class="err">{{ $message }}</p>@enderror
+        </div></div>
+        <div class="row" data-for="customer"><label for="organisation_id">Customer organisation<small>What they see in the portal</small></label><div>
+            <select id="organisation_id" name="organisation_id"><option value="">Choose an organisation</option>@foreach (\App\Models\Organisation::orderBy('name')->pluck('name', 'id') as $id => $n)<option value="{{ $id }}" @selected((string) old('organisation_id', $user->organisation_id) === (string) $id)>{{ $n }}</option>@endforeach</select>
+            @error('organisation_id')<p class="err">{{ $message }}</p>@enderror
+        </div></div>
         <div class="row"><label for="phone">Phone</label><div><input id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="40"></div></div>
         <div class="row"><label for="status">Status</label><div>
             <select id="status" name="status" @disabled($self)><option value="active" @selected(old('status', $user->status) === 'active')>Active</option><option value="suspended" @selected(old('status', $user->status) === 'suspended')>Suspended: cannot sign in</option></select>

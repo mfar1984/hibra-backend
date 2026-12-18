@@ -107,4 +107,19 @@ class PortalTest extends TestCase
         Setting::put('portal.open', 'off');
         $this->get('/sign-in')->assertNotFound();
     }
+
+    public function test_the_admin_links_a_partner_account_to_its_company(): void
+    {
+        $p = Partner::create(['name' => 'Rangkaian Sdn Bhd']);
+        $admin = User::create(['name' => 'Team', 'email' => 't@example.test', 'password' => 'correct horse battery', 'kind' => 'administrator', 'status' => 'active',
+            'role_id' => Role::where('name', 'Super Admin')->value('id')]);
+        $this->actingAs($admin)->withSession(['admin.2fa' => $admin->id, 'admin.started' => time()]);
+        $url = '/'.config('admin.path').'/system/accounts';
+        $form = ['name' => 'Ali', 'email' => 'ali@example.test', 'kind' => 'partner', 'status' => 'active', 'password' => 'a long enough password 1'];
+
+        $this->post($url, $form)->assertSessionHasErrors('partner_id');
+        $this->post($url, $form + ['partner_id' => $p->id])->assertRedirect();
+        $u = User::where('email', 'ali@example.test')->first();
+        $this->assertSame([$p->id, 'Rangkaian Sdn Bhd', true], [$u->partner_id, $u->organisation, $u->isPortal()]);
+    }
 }

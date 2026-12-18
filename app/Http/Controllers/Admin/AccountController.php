@@ -131,12 +131,19 @@ class AccountController extends Controller
             'role_id' => 'nullable|exists:roles,id',
             'status' => 'required|in:active,suspended',
             'phone' => 'nullable|string|max:40',
-            'organisation' => 'nullable|string|max:200',
+            'partner_id' => ['nullable', 'required_if:kind,partner', 'exists:partners,id'],
+            'organisation_id' => ['nullable', 'required_if:kind,customer', 'exists:organisations,id'],
             'password' => [$user ? 'nullable' : 'required', 'string', \App\Support\Policy::password()],
         ]);
         $data['email'] = mb_strtolower($data['email']);
         $team = in_array($data['kind'], ['administrator', 'staff'], true);
         $data['role_id'] = $team ? ($data['role_id'] ?? null) : null;
+        // A partner account belongs to one partner company, a customer account to one organisation;
+        // the name is kept beside it for the account lists.
+        $data['partner_id'] = $data['kind'] === 'partner' ? ($data['partner_id'] ?? null) : null;
+        $data['organisation_id'] = $data['kind'] === 'customer' ? ($data['organisation_id'] ?? null) : null;
+        $data['organisation'] = $data['partner_id'] ? \App\Models\Partner::find($data['partner_id'])?->name
+            : ($data['organisation_id'] ? \App\Models\Organisation::find($data['organisation_id'])?->name : null);
         if ($team && ! $data['role_id']) {
             throw \Illuminate\Validation\ValidationException::withMessages(['role_id' => 'Choose a role.']);
         }

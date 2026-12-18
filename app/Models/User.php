@@ -11,7 +11,7 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'kind', 'role_id', 'status', 'phone', 'organisation', 'must_change_password'];
+    protected $fillable = ['name', 'email', 'password', 'kind', 'role_id', 'status', 'phone', 'organisation', 'partner_id', 'organisation_id', 'must_change_password'];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret'];
 
