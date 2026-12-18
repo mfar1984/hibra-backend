@@ -1,0 +1,57 @@
+<?php
+
+use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\LogController;
+use App\Http\Controllers\Admin\OverviewController;
+use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SettingsController;
+use Illuminate\Support\Facades\Route;
+
+// The admin sits on a path of its own (ADMIN_PATH), never on /admin.
+Route::prefix(config('admin.path'))->name('admin.')->group(function () {
+    Route::get('sign-in', [AuthController::class, 'show'])->name('login');
+    Route::post('sign-in', [AuthController::class, 'login'])->middleware('throttle:20,1');
+    Route::get('code', [AuthController::class, 'code'])->name('code');
+    Route::post('code', [AuthController::class, 'verify'])->middleware('throttle:20,1');
+    Route::get('code/set-up', [AuthController::class, 'setup'])->name('code.setup');
+    Route::post('code/set-up', [AuthController::class, 'confirm'])->middleware('throttle:20,1');
+
+    Route::middleware('admin')->group(function () {
+        Route::post('sign-out', [AuthController::class, 'logout'])->name('logout');
+        Route::get('/', OverviewController::class)->name('overview');
+        Route::get('me', [ProfileController::class, 'show'])->name('profile');
+        Route::post('me/password', [ProfileController::class, 'password'])->name('profile.password');
+
+        foreach (['general', 'integration'] as $page) {
+            Route::get("system/$page", [SettingsController::class, 'show'])->defaults('page', $page)->middleware("admin.can:system.$page,V")->name($page);
+            Route::post("system/$page", [SettingsController::class, 'update'])->defaults('page', $page)->middleware("admin.can:system.$page,E");
+        }
+        Route::middleware('admin.can:system.integration,E')->group(function () {
+            Route::post('system/integration/test-mail', [SettingsController::class, 'testMail'])->name('integration.mail');
+            Route::post('system/integration/check-cloudflare', [SettingsController::class, 'checkCloudflare'])->name('integration.cloudflare');
+        });
+        Route::post('system/integration/keys', [SettingsController::class, 'createKey'])->middleware('admin.can:system.integration,C')->name('keys.store');
+        Route::delete('system/integration/keys/{key}', [SettingsController::class, 'revokeKey'])->middleware('admin.can:system.integration,D')->name('keys.revoke');
+
+        Route::get('system/accounts', [AccountController::class, 'index'])->middleware('admin.can:system.accounts,V')->name('accounts');
+        Route::get('system/accounts/new', [AccountController::class, 'create'])->middleware('admin.can:system.accounts,C')->name('accounts.create');
+        Route::post('system/accounts', [AccountController::class, 'store'])->middleware('admin.can:system.accounts,C')->name('accounts.store');
+        Route::middleware('admin.can:system.accounts,E')->group(function () {
+            Route::get('system/accounts/{user}', [AccountController::class, 'edit'])->name('accounts.edit');
+            Route::put('system/accounts/{user}', [AccountController::class, 'update'])->name('accounts.update');
+            Route::post('system/accounts/{user}/status', [AccountController::class, 'status'])->name('accounts.status');
+            Route::post('system/accounts/{user}/reset-code', [AccountController::class, 'resetCode'])->name('accounts.reset-code');
+        });
+        Route::delete('system/accounts/{user}', [AccountController::class, 'destroy'])->middleware('admin.can:system.accounts,D')->name('accounts.destroy');
+
+        Route::get('system/roles', [RoleController::class, 'index'])->middleware('admin.can:system.roles,V')->name('roles');
+        Route::put('system/roles', [RoleController::class, 'update'])->middleware('admin.can:system.roles,E')->name('roles.update');
+        Route::post('system/roles', [RoleController::class, 'store'])->middleware('admin.can:system.roles,C')->name('roles.store');
+        Route::delete('system/roles/{role}', [RoleController::class, 'destroy'])->middleware('admin.can:system.roles,D')->name('roles.destroy');
+
+        Route::get('system/logging', [LogController::class, 'index'])->middleware('admin.can:system.logging,V')->name('logs');
+        Route::get('system/logging/export', [LogController::class, 'export'])->middleware('admin.can:system.logging,V')->name('logs.export');
+    });
+});
