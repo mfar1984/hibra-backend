@@ -177,6 +177,9 @@ class ResourceController extends Controller
                 $rule = ['nullable', 'boolean'];
             } elseif ($type === 'file') {
                 array_unshift($rule, $row->exists ? 'nullable' : 'required');
+            } elseif ($type === 'ticks') {
+                $rules[$k.'.*'] = [\Illuminate\Validation\Rule::in(array_keys($f['options']))];
+                $rule = ['nullable', 'array'];
             }
             $rules[$k] = $rule;
         }
@@ -184,6 +187,18 @@ class ResourceController extends Controller
 
         foreach ($r['fields'] as $k => $f) {
             $type = $f['type'] ?? 'text';
+            if ($type === 'logo') {
+                if ($file = $request->file($k)) {
+                    $row->useLogo(\App\Models\Partner::storeLogo($file));
+                }
+
+                continue;
+            }
+            if ($type === 'ticks') {
+                $row->{$k} = array_values($data[$k] ?? []) ?: null;
+
+                continue;
+            }
             if ($type === 'file') {
                 if ($file = $request->file($k)) {
                     if ($row->file_path) {

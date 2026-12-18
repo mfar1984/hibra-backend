@@ -54,6 +54,14 @@
                     <form method="post" action="{{ route('admin.act.approve', $row) }}" data-confirm="Make {{ $row->company }} a partner?">@csrf<button class="ghost sm">Approve</button></form>
                     <form method="post" action="{{ route('admin.act.reject', $row) }}" data-confirm="Turn down {{ $row->company }}?">@csrf<button class="ghost sm danger">Turn down</button></form>
                 @endif
+                @if (in_array('applogo', $acts) && $row->logo_path)
+                    <a class="ghost sm" href="{{ route('admin.act.applogo', $row) }}" target="_blank">Logo</a>
+                @endif
+                @if (in_array('logo', $acts) && $canEdit && $row->logo_new_path)
+                    <a class="ghost sm" href="{{ route('admin.act.logo', [$row, 'new']) }}" target="_blank">See new logo</a>
+                    <form method="post" action="{{ route('admin.act.logo.approve', $row) }}" data-confirm="Show the new logo of {{ $row->name }} in the Partner Locator?">@csrf<button class="ghost sm">Use new logo</button></form>
+                    <form method="post" action="{{ route('admin.act.logo.reject', $row) }}" data-confirm="Turn down the new logo of {{ $row->name }}? The old one stays.">@csrf<button class="ghost sm danger">Turn down logo</button></form>
+                @endif
                 @if (in_array('download', $acts) && $row->file_path)
                     <a class="ghost sm" href="{{ route('admin.act.download', $row) }}">Download</a>
                 @endif

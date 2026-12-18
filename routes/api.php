@@ -6,6 +6,14 @@ use Illuminate\Support\Facades\Route;
 // Firewalls activate with their licence key, without an API key of their own.
 Route::post('v1/activate', [\App\Http\Controllers\Api\ActivationController::class, 'store'])->middleware('throttle:activate');
 
+// The logos in the Partner Locator, loaded by visitors' browsers: only of listed partners.
+Route::get('v1/partners/{partner}/logo', function (\App\Models\Partner $partner) {
+    abort_unless($partner->status === 'active' && $partner->listed, 404);
+
+    return \App\Http\Controllers\Admin\ActionController::png($partner->logo_path)->header('Cache-Control', 'public, max-age=86400')
+        ->header('Cross-Origin-Resource-Policy', 'cross-origin');
+})->middleware('throttle:240,1');
+
 // Called by the public website. Every call carries an API key.
 Route::prefix('v1')->middleware('api.key')->group(function () {
     Route::post('partner-applications', [PartnerApplicationController::class, 'store']);
@@ -29,6 +37,8 @@ Route::prefix('v1')->middleware('api.key')->group(function () {
                 'name' => $p->name, 'level' => $p->tier, 'level_name' => \App\Support\PartnerLevels::NAMES[$p->tier] ?? ucfirst($p->tier),
                 'country' => $p->country, 'state' => $p->state, 'city' => $p->city,
                 'phone' => $p->phone, 'email' => $p->email, 'website' => $p->website,
+                'id' => $p->id, 'logo' => $p->logoUrl(), 'lat' => $p->lat, 'lon' => $p->lon,
+                'activities' => array_values($p->activities ?? []), 'sectors' => array_values($p->sectors ?? []),
             ])->values()]);
     });
 });

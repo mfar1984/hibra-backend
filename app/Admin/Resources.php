@@ -174,7 +174,7 @@ class Resources
                 ],
                 'columns' => [
                     ['name', 'Partner', 'strong', 'sub' => 'email'], ['tier', 'Level', 'pill', 'map' => $blue($tiers)],
-                    ['earned', 'Earned', 'pill', 'map' => $blue($tiers)], ['city', 'City'], ['organisations_count', 'Customers', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes],
+                    ['earned', 'Earned', 'pill', 'map' => $blue($tiers)], ['city', 'City'], ['organisations_count', 'Customers', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes], ['logo_state', 'Logo', 'pill', 'map' => ['none' => ['None', 'nt'], 'shown' => ['Shown', 'ok'], 'new' => ['New one waiting', 'warn']]],
                     ['status', 'Status', 'pill', 'map' => ['active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'nt']]],
                 ],
                 'fields' => [
@@ -186,14 +186,20 @@ class Resources
                     'email' => ['label' => 'E-mail', 'type' => 'email', 'rules' => 'nullable|email|max:250'],
                     'phone' => ['label' => 'Phone', 'rules' => 'nullable|max:40'],
                     'website' => ['label' => 'Website', 'type' => 'url', 'rules' => 'nullable|url|max:250'],
+                    'logo' => ['label' => 'Logo', 'help' => 'PNG, up to 2 MB; shown in the Partner Locator', 'type' => 'logo', 'rules' => ['nullable', ...Models\Partner::LOGO_RULES]],
+                    'activities' => ['label' => 'What they do', 'type' => 'ticks', 'options' => config('partners.activities')],
+                    'sectors' => ['label' => 'Who they serve', 'type' => 'ticks', 'options' => config('partners.sectors')],
                     'address' => ['label' => 'Address', 'type' => 'textarea', 'rules' => 'nullable|max:500'],
                     'city' => ['label' => 'City', 'rules' => 'nullable|max:80'],
                     'state' => ['label' => 'State', 'rules' => 'nullable|max:80'],
                     'country' => ['label' => 'Country', 'type' => 'country', 'rules' => 'nullable|max:80', 'default' => rescue(fn () => \App\Models\Setting::get('site.country', 'Malaysia'), 'Malaysia', false)],
+                    'lat' => ['label' => 'Map spot: latitude', 'help' => 'Leave empty to place the pin in the state or country; in Google Maps, right-click the office to copy it', 'type' => 'decimal', 'rules' => 'nullable|numeric|between:-90,90'],
+                    'lon' => ['label' => 'Map spot: longitude', 'type' => 'decimal', 'rules' => 'nullable|numeric|between:-180,180'],
                     'listed' => ['label' => 'Show in Partner Locator', 'type' => 'bool'],
                     'status' => ['label' => 'Status', 'type' => 'select', 'options' => ['active' => 'Active', 'suspended' => 'Suspended'], 'rules' => 'required'],
                     'notes' => $notes,
                 ],
+                'actions' => ['logo'],
             ],
             'applications' => [
                 'model' => Models\PartnerApplication::class, 'area' => 'partners.applications', 'group' => 'Partners',
@@ -207,7 +213,7 @@ class Resources
                     ['created_at', 'Sent', 'date'],
                     ['status', 'Status', 'pill', 'map' => ['new' => ['Waiting', 'warn'], 'approved' => ['Approved', 'ok'], 'rejected' => ['Turned down', 'nt']]],
                 ],
-                'actions' => ['approve', 'reject'],
+                'actions' => ['approve', 'reject', 'applogo'],
             ],
             'kit' => [
                 'model' => Models\MarketingAsset::class, 'area' => 'partners.kit', 'group' => 'Partners',
@@ -353,6 +359,7 @@ class Resources
             'does' => trim(implode(', ', array_map(fn ($k) => config('partners.activities.'.$k, $k), $row->activities ?? []))
                 .(($row->sectors ?? []) ? ' · for '.implode(', ', array_map(fn ($k) => strtolower(config('partners.sectors.'.$k, $k)), $row->sectors)) : '')
                 .($row->staff ? ' · '.config('partners.staff.'.$row->staff, $row->staff).' staff' : '')) ?: null,
+            'logo_state' => $row->logo_new_path ? 'new' : ($row->logo_path ? 'shown' : 'none'),
             'fqdn' => $row->name.'.fw.'.\App\Models\Setting::get('cloudflare.domain', 'hibraos.com'),
             default => data_get($row, $key),
         };

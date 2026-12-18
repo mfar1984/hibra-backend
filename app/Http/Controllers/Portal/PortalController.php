@@ -8,6 +8,7 @@ use App\Models\Firewall;
 use App\Models\Licence;
 use App\Models\MarketingAsset;
 use App\Models\Organisation;
+use App\Models\Partner;
 use App\Models\Release;
 use App\Models\Setting;
 use App\Support\Audit;
@@ -214,6 +215,29 @@ class PortalController extends Controller
     public function account()
     {
         return view('portal.account', ['me' => $this->me()]);
+    }
+
+    // A partner sends a new logo; it shows in the Partner Locator once the admin approves it.
+    public function sendLogo(Request $request)
+    {
+        $this->mustBePartner();
+        $request->validate(['logo' => ['required', ...Partner::LOGO_RULES]], ['logo.dimensions' => 'The logo must be at least 64 pixels wide and high.']);
+        $p = $this->partner();
+        if ($p->logo_new_path) {
+            Storage::disk('local')->delete($p->logo_new_path);
+        }
+        $p->forceFill(['logo_new_path' => Partner::storeLogo($request->file('logo'))])->save();
+        Audit::record('Sent', 'portal.account', 'New logo from partner '.$p->name);
+
+        return back()->with('ok', 'Thank you. The new logo shows in the Partner Locator once the partner team approves it.');
+    }
+
+    public function showLogo(string $which)
+    {
+        $this->mustBePartner();
+        $p = $this->partner();
+
+        return \App\Http\Controllers\Admin\ActionController::png($which === 'new' ? $p->logo_new_path : $p->logo_path);
     }
 
     public function password(Request $request)

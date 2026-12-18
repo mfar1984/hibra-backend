@@ -76,6 +76,10 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::post('partners/applications/{application}/approve', [ActionController::class, 'approve'])->name('act.approve');
         Route::post('partners/applications/{application}/reject', [ActionController::class, 'reject'])->name('act.reject');
         Route::get('partners/kit/{asset}/download', [ActionController::class, 'download'])->name('act.download');
+        Route::get('partners/{partner}/logo/{which}', [ActionController::class, 'logo'])->whereIn('which', ['shown', 'new'])->name('act.logo');
+        Route::post('partners/{partner}/logo/approve', [ActionController::class, 'logoApprove'])->name('act.logo.approve');
+        Route::post('partners/{partner}/logo/reject', [ActionController::class, 'logoReject'])->name('act.logo.reject');
+        Route::get('partners/applications/{application}/logo', [ActionController::class, 'appLogo'])->name('act.applogo');
         Route::post('threats/shared/prune', [ActionController::class, 'prune'])->name('act.prune');
 
         $slugs = array_keys(\App\Admin\Resources::all());
@@ -112,5 +116,7 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
         Route::get('downloads/{release}', 'download')->middleware('throttle:30,1')->name('download');
         Route::get('account', 'account')->name('account');
         Route::post('account/password', 'password')->middleware('throttle:10,1')->name('account.password');
+        Route::post('account/logo', 'sendLogo')->middleware('throttle:10,1')->name('account.logo');
+        Route::get('account/logo/{which}', 'showLogo')->whereIn('which', ['shown', 'new'])->name('account.logo.show');
     });
 });

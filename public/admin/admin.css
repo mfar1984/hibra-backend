@@ -76,6 +76,9 @@ input:disabled, select:disabled, textarea:disabled { background: #f5f7fa; color:
 input.swatch { width: 70px; padding: 3px; }
 .check { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 13px; color: #5c6b7a; font-weight: 400; }
 .check input { width: auto; min-height: 0; }
+.ticks { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.logo-now { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; font-size: 13px; color: #5c6b7a; }
+.logo-now img { width: 120px; height: 56px; object-fit: contain; background: #fff; border: 1px solid #e3e8ef; border-radius: 6px; padding: 6px; }
 
 .btn, .ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 15px; border-radius: 6px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none !important; }
 .btn { background: #2468f2; color: #fff; border: 1px solid #2468f2; }

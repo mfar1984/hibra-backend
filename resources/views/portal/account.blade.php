@@ -7,6 +7,20 @@
     <div class="row"><label>E-mail</label><div class="plain">{{ $me->email }}</div></div>
     <div class="row"><label>Company</label><div class="plain">{{ $me->kind === 'partner' ? $me->partner?->name : $me->customer?->name }}</div></div>
 </fieldset>
+@if ($me->kind === 'partner' && ($p = $me->partner))
+<form method="post" action="{{ route('portal.account.logo') }}" enctype="multipart/form-data">
+    @csrf
+    <h3 class="set-h">Company logo</h3>
+    <fieldset class="form">
+        <div class="row"><label>In the Partner Locator<small>Shown on hibra.org when your company is listed</small></label><div>
+            @if ($p->logo_path)<p class="logo-now"><img src="{{ route('portal.account.logo.show', 'shown') }}" alt="Your logo"> Shown now.</p>@else<div class="plain">No logo yet; your initials show instead.</div>@endif
+            @if ($p->logo_new_path)<p class="logo-now"><img src="{{ route('portal.account.logo.show', 'new') }}" alt="Your new logo"> Waiting for the partner team to approve it.</p>@endif
+        </div></div>
+        <div class="row"><label for="logo">New logo<small>PNG, up to 2 MB; a wide logo on a clear background looks best</small></label><div><input id="logo" type="file" name="logo" accept="image/png" required>@error('logo')<p class="err">{{ $message }}</p>@enderror</div></div>
+    </fieldset>
+    <div class="save"><button class="btn">Send logo</button></div>
+</form>
+@endif
 <form method="post" action="{{ route('portal.account.password') }}">
     @csrf
     <h3 class="set-h">Change password</h3>

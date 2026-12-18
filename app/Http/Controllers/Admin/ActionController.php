@@ -60,12 +60,63 @@ class ActionController extends Controller
             'name' => $application->company, 'contact_name' => $application->contact_name, 'email' => $application->email,
             'phone' => $application->phone, 'country' => $application->country, 'website' => $application->website,
             'state' => $application->state, 'city' => $application->city,
+            'activities' => $application->activities, 'sectors' => $application->sectors, 'logo_path' => $application->logo_path,
             'tier' => 'registered', 'status' => 'active', 'listed' => false,
         ]);
         $application->forceFill(['status' => 'approved', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'partner_id' => $partner->id])->save();
         Audit::record('Approved', 'partners.applications', 'Partner application of '.$application->company);
 
         return back()->with('ok', $application->company.' is now a partner. Make them a Partner account under Account Management so they can sign in.');
+    }
+
+    // A partner logo, as a picture only: never run as a page.
+    public static function png(?string $path)
+    {
+        abort_unless($path && \Illuminate\Support\Facades\Storage::disk('local')->exists($path), 404);
+
+        return response(\Illuminate\Support\Facades\Storage::disk('local')->get($path), 200, [
+            'Content-Type' => 'image/png', 'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'", 'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    public function logo(Request $request, Partner $partner, string $which)
+    {
+        $this->can($request, 'partners', 'V');
+
+        return self::png($which === 'new' ? $partner->logo_new_path : $partner->logo_path);
+    }
+
+    public function appLogo(Request $request, PartnerApplication $application)
+    {
+        $this->can($request, 'applications', 'V');
+
+        return self::png($application->logo_path);
+    }
+
+    // A new logo the partner sent from the portal goes into the Partner Locator.
+    public function logoApprove(Request $request, Partner $partner)
+    {
+        $this->can($request, 'partners', 'E');
+        abort_unless($partner->logo_new_path, 422, 'No new logo waits.');
+        $partner->useLogo($partner->logo_new_path);
+        $partner->logo_new_path = null;
+        $partner->save();
+        Audit::record('Approved', 'partners.partners', 'New logo of '.$partner->name);
+
+        return back()->with('ok', 'The new logo of '.$partner->name.' shows in the Partner Locator within ten minutes.');
+    }
+
+    public function logoReject(Request $request, Partner $partner)
+    {
+        $this->can($request, 'partners', 'E');
+        abort_unless($partner->logo_new_path, 422, 'No new logo waits.');
+        \Illuminate\Support\Facades\Storage::disk('local')->delete($partner->logo_new_path);
+        $partner->logo_new_path = null;
+        $partner->save();
+        Audit::record('Turned down', 'partners.partners', 'New logo of '.$partner->name);
+
+        return back()->with('ok', 'The new logo was turned down; the old one stays.');
     }
 
     public function reject(Request $request, PartnerApplication $application)

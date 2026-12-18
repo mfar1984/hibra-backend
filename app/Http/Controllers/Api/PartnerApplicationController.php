@@ -35,7 +35,9 @@ class PartnerApplicationController extends Controller
             'sectors.*' => Rule::in(array_keys(config('partners.sectors'))),
             'message' => 'nullable|string|max:2000',
             'ip' => 'nullable|ip',
+            'logo' => ['nullable', ...\App\Models\Partner::LOGO_RULES],
         ]);
+        unset($d['logo']);
 
         // The same company sending twice in a day is kept once.
         $same = PartnerApplication::where('email', $d['email'])->where('status', 'new')->where('created_at', '>=', now()->subDay())->first();
@@ -43,7 +45,8 @@ class PartnerApplicationController extends Controller
             return response()->json(['id' => $same->id, 'duplicate' => true]);
         }
 
-        $a = PartnerApplication::create($d + ['status' => 'new']);
+        $logo = $request->file('logo');
+        $a = PartnerApplication::create($d + ['status' => 'new', 'logo_path' => $logo ? \App\Models\Partner::storeLogo($logo) : null]);
         AuditLog::create(['user_id' => null, 'user_name' => 'hibra.org', 'action' => 'Received', 'area' => 'partners.applications',
             'subject' => 'Partner application from '.$a->company, 'ip' => $request->ip()]);
 

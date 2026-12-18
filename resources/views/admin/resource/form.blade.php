@@ -28,6 +28,13 @@
                     <input id="{{ $k }}" type="file" name="{{ $k }}" @unless ($row->exists) required @endunless>
                     @if ($row->file_name)<p class="dim">Now: {{ $row->file_name }} ({{ \Illuminate\Support\Number::fileSize((int) $row->size_bytes, 1) }}). Choose a file only to replace it.</p>@endif
                     @break
+                @case('decimal')<input id="{{ $k }}" type="number" step="any" name="{{ $k }}" value="{{ $val }}">@break
+                @case('ticks')<div class="ticks">@foreach ($f['options'] as $ov => $ol)<label class="check"><input type="checkbox" name="{{ $k }}[]" value="{{ $ov }}" @checked(in_array($ov, (array) $val, true))> {{ $ol }}</label>@endforeach</div>@break
+                @case('logo')
+                    <input id="{{ $k }}" type="file" name="{{ $k }}" accept="image/png">
+                    @if ($row->logo_path)<p class="logo-now"><img src="{{ route('admin.act.logo', [$row, 'shown']) }}" alt=""> Shown now. Choose a file only to replace it.</p>@endif
+                    @if ($row->logo_new_path)<p class="logo-now"><img src="{{ route('admin.act.logo', [$row, 'new']) }}" alt=""> A new logo from the partner waits for you in the Partners list.</p>@endif
+                    @break
                 @case('mono')<input id="{{ $k }}" class="monoin" name="{{ $k }}" value="{{ $val }}">@break
                 @default<input id="{{ $k }}" type="{{ in_array($type, ['email', 'url']) ? $type : 'text' }}" name="{{ $k }}" value="{{ $val }}">
             @endswitch
