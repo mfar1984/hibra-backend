@@ -15,6 +15,14 @@ class AppServiceProvider extends ServiceProvider
     // Settings saved in the admin take the place of the files' defaults.
     public function boot(): void
     {
+        // Dates and times in the admin follow System > General > Region and display.
+        $fmt = fn (string $key, string $def) => rescue(fn () => Setting::get($key, $def), $def, false);
+        foreach ([\Illuminate\Support\Carbon::class, \Carbon\CarbonImmutable::class] as $c) {
+            $c::macro('shownDate', fn () => $this->format($fmt('site.date_format', 'j M Y')));
+            $c::macro('shownTime', fn (bool $seconds = false) => $this->format($fmt('site.date_format', 'j M Y').', '
+                .str_replace(':i', $seconds ? ':i:s' : ':i', $fmt('site.time_format', 'H:i'))));
+        }
+
         rescue(function () {
             if (! \Illuminate\Support\Facades\Schema::hasTable('settings')) {
                 return;

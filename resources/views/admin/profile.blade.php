@@ -15,8 +15,8 @@
         <div><dt>Role</dt><dd>{{ $user->role?->name ?? '–' }}</dd></div>
         <div><dt>Account type</dt><dd>{{ config('admin.kinds.'.$user->kind, ucfirst($user->kind)) }}</dd></div>
         <div><dt>Status</dt><dd><span class="pill {{ $user->status === 'active' ? 'ok' : 'bad' }}">{{ ucfirst($user->status) }}</span></dd></div>
-        <div><dt>Member since</dt><dd>{{ $user->created_at?->format('j M Y') ?? '–' }}</dd></div>
-        <div><dt>Previous sign-in</dt><dd>{{ $lastSignIn ? $lastSignIn->created_at->format('j M Y, H:i') : 'This is the first' }}@if ($lastSignIn?->ip)<small>{{ $lastSignIn->ip }}</small>@endif</dd></div>
+        <div><dt>Member since</dt><dd>{{ $user->created_at?->shownDate() ?? '–' }}</dd></div>
+        <div><dt>Previous sign-in</dt><dd>{{ $lastSignIn ? $lastSignIn->created_at->shownTime() : 'This is the first' }}@if ($lastSignIn?->ip)<small>{{ $lastSignIn->ip }}</small>@endif</dd></div>
         <div><dt>Failed tries, 30 days</dt><dd><span class="pill {{ $failed30 ? 'warn' : 'ok' }}">{{ $failed30 }}</span></dd></div>
     </dl>
 </div>
@@ -31,7 +31,7 @@
         <div class="row"><label for="phone">Phone<small>For the team to reach you</small></label><div><input id="phone" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="40" inputmode="tel">@error('phone')<p class="err">{{ $message }}</p>@enderror</div></div>
         <div class="row"><label>E-mail<small>Your sign-in name</small></label><div class="plain">{{ $user->email }} · changed by a Super Admin under Account Management</div></div>
         <div class="row"><label>Role<small>What you may see and change</small></label><div class="plain">{{ $user->role?->name ?? '–' }}@if ($user->isSuperAdmin()) · every page, every action @endif</div></div>
-        <div class="row"><label>This sign-in<small>When and from where</small></label><div class="plain">{{ $user->last_login_at?->format('j M Y, H:i') ?? '–' }} from {{ $user->last_login_ip ?? '–' }}</div></div>
+        <div class="row"><label>This sign-in<small>When and from where</small></label><div class="plain">{{ $user->last_login_at?->shownTime() ?? '–' }} from {{ $user->last_login_ip ?? '–' }}</div></div>
         <div class="row"><label>Changes, 30 days<small>Lines in the Audit Log</small></label><div class="plain">{{ $changes30 }} · <a href="{{ route('admin.profile', ['tab' => 'changes']) }}">see them</a></div></div>
     </fieldset>
     <div class="save"><button class="btn">Save</button></div>
@@ -41,7 +41,7 @@
 <form method="post" action="{{ route('admin.profile.password') }}">
     @csrf
     <fieldset class="form">
-        <div class="row"><label>Last changed</label><div class="plain">{{ $passwordAt ? $passwordAt->format('j M Y, H:i').' ('.$passwordAt->diffForHumans().')' : 'Not since the account was made' }}</div></div>
+        <div class="row"><label>Last changed</label><div class="plain">{{ $passwordAt ? $passwordAt->shownTime().' ('.$passwordAt->diffForHumans().')' : 'Not since the account was made' }}</div></div>
         <div class="row"><label for="current">Current password</label><div><input id="current" type="password" name="current" autocomplete="current-password" required>@error('current')<p class="err">{{ $message }}</p>@enderror</div></div>
         <div class="row"><label for="password">New password<small>At least 12 characters; a short sentence works well</small></label><div><input id="password" type="password" name="password" autocomplete="new-password" minlength="12" required>@error('password')<p class="err">{{ $message }}</p>@enderror</div></div>
         <div class="row"><label for="password_confirmation">New password again</label><div><input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" required></div></div>
@@ -52,8 +52,8 @@
 @elseif ($tab === 'code')
 <fieldset class="form">
     <div class="row"><label>Status</label><div class="plain"><span class="pill {{ $user->two_factor_confirmed_at ? 'ok' : 'warn' }}">{{ $user->two_factor_confirmed_at ? 'On' : 'Not set up' }}</span></div></div>
-    <div class="row"><label>Set up on</label><div class="plain">{{ $user->two_factor_confirmed_at?->format('j M Y, H:i') ?? '–' }}</div></div>
-    <div class="row"><label>Last code used</label><div class="plain">{{ $codeAt ? $codeAt->format('j M Y, H:i').' ('.$codeAt->diffForHumans().')' : '–' }}</div></div>
+    <div class="row"><label>Set up on</label><div class="plain">{{ $user->two_factor_confirmed_at?->shownTime() ?? '–' }}</div></div>
+    <div class="row"><label>Last code used</label><div class="plain">{{ $codeAt ? $codeAt->shownTime().' ('.$codeAt->diffForHumans().')' : '–' }}</div></div>
     <div class="row"><label>Kind of code<small>Any authenticator app</small></label><div class="plain">6 digits, a new one every 30 seconds (Google Authenticator, Microsoft Authenticator, 1Password and others)</div></div>
     <div class="row"><label>Lost your phone?</label><div class="plain">A Super Admin resets your code under System › Account Management; you set it up again at your next sign-in.</div></div>
 </fieldset>
@@ -86,7 +86,7 @@
     <tbody>
     @forelse ($rows as $r)
         @php [$label, $cls] = $events[$r->event] ?? [$r->event, 'nt']; @endphp
-        <tr><td class="mono">{{ $r->created_at->format('j M Y, H:i:s') }}</td><td><span class="pill {{ $cls }}">{{ $label }}</span></td>
+        <tr><td class="mono">{{ $r->created_at->shownTime(true) }}</td><td><span class="pill {{ $cls }}">{{ $label }}</span></td>
             <td class="mono">{{ $r->ip ?? '–' }}</td><td>{{ \App\Http\Controllers\Admin\ProfileController::browser((string) $r->user_agent) }}</td></tr>
     @empty
         <tr><td colspan="4" class="empty">No sign-in events yet.</td></tr>
@@ -100,7 +100,7 @@
     <thead><tr><th>Time</th><th>Action</th><th>What</th><th>From</th></tr></thead>
     <tbody>
     @forelse ($rows as $r)
-        <tr><td class="mono">{{ $r->created_at->format('j M Y, H:i:s') }}</td>
+        <tr><td class="mono">{{ $r->created_at->shownTime(true) }}</td>
             <td><span class="pill {{ ['Deleted' => 'bad', 'Suspended' => 'bad', 'Revoked' => 'bad', 'Created' => 'ok', 'Activated' => 'ok', 'Exported' => 'nt', 'Tested' => 'nt'][$r->action] ?? 'blue' }}">{{ $r->action }}</span></td>
             <td class="wrap">{{ $r->subject }}</td><td class="mono">{{ $r->ip ?? '–' }}</td></tr>
     @empty

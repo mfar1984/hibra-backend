@@ -78,7 +78,7 @@
                     <p class="hint"><kbd>Ctrl K</kbd> search from any page · <kbd>Esc</kbd> closes</p>
                     <a href="{{ \App\Models\Setting::get('site.url', 'https://www.hibra.org') }}" target="_blank" rel="noopener">@include('admin.partials.icon', ['name' => 'globe'])Public website</a>
                     @if ($me->allows('content.notes', 'V'))<a href="{{ route('admin.r.index', 'notes') }}">@include('admin.partials.icon', ['name' => 'book'])Release notes</a>@endif
-                    @if ($mail = \App\Models\Setting::get('site.support_email'))<a href="mailto:{{ $mail }}">@include('admin.partials.icon', ['name' => 'mail'])Support: {{ $mail }}</a>@endif
+                    @if ($mail = \App\Models\Setting::get('site.support_email', 'support@hibra.org'))<a href="mailto:{{ $mail }}">@include('admin.partials.icon', ['name' => 'mail'])Support: {{ $mail }}</a>@endif
                 </div>
             </div>
             <span class="vr"></span>

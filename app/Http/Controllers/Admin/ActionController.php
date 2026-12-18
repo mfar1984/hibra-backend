@@ -38,9 +38,9 @@ class ActionController extends Controller
         $from = $firewall->trial_ends_at?->isFuture() ? $firewall->trial_ends_at : now();
         $firewall->trial_ends_at = $from->copy()->addDays((int) $data['days']);
         $firewall->save();
-        Audit::record('Extended', 'firewalls.trials', 'Trial of '.ResourceController::label($firewall).' by '.$data['days'].' days, to '.$firewall->trial_ends_at->format('j M Y'));
+        Audit::record('Extended', 'firewalls.trials', 'Trial of '.ResourceController::label($firewall).' by '.$data['days'].' days, to '.$firewall->trial_ends_at->shownDate());
 
-        return back()->with('ok', 'The trial now ends on '.$firewall->trial_ends_at->format('j M Y').'.');
+        return back()->with('ok', 'The trial now ends on '.$firewall->trial_ends_at->shownDate().'.');
     }
 
     public function end(Request $request, Firewall $firewall)

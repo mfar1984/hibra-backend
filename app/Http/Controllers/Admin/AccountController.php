@@ -39,7 +39,7 @@ class AccountController extends Controller
             'kind' => $kind,
             'counts' => User::selectRaw('kind, count(*) n')->groupBy('kind')->pluck('n', 'kind'),
             'sort' => $sort,
-            'users' => $q->orderBy($sort['key'], $sort['dir'])->orderBy('id')->paginate(25)->withQueryString(),
+            'users' => $q->orderBy($sort['key'], $sort['dir'])->orderBy('id')->paginate((int) \App\Models\Setting::get('site.per_page', 25))->withQueryString(),
             'roles' => Role::orderBy('id')->get(),
         ]);
     }
@@ -132,7 +132,7 @@ class AccountController extends Controller
             'status' => 'required|in:active,suspended',
             'phone' => 'nullable|string|max:40',
             'organisation' => 'nullable|string|max:200',
-            'password' => [$user ? 'nullable' : 'required', 'string', 'min:12', 'max:200'],
+            'password' => [$user ? 'nullable' : 'required', 'string', \App\Support\Policy::password()],
         ]);
         $data['email'] = mb_strtolower($data['email']);
         $team = in_array($data['kind'], ['administrator', 'staff'], true);

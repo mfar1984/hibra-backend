@@ -52,7 +52,7 @@ class ResourceController extends Controller
         return view('admin.resource.index', [
             'r' => $r,
             'sort' => $sort,
-            'rows' => $q->orderByDesc($q->getModel()->getTable().'.id')->paginate(25)->withQueryString(),
+            'rows' => $q->orderByDesc($q->getModel()->getTable().'.id')->paginate((int) \App\Models\Setting::get('site.per_page', 25))->withQueryString(),
             'tabs' => $this->tabs($r),
         ]);
     }

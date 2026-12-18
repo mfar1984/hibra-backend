@@ -14,6 +14,9 @@ class PartnerApplicationController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
+        if (\App\Models\Setting::get('api.applications', 'on') === 'off') {
+            return response()->json(['error' => 'Partner applications are not being accepted.'], 403);
+        }
         $d = $request->validate([
             'company' => 'required|string|max:160',
             'registration' => 'nullable|string|max:80',
@@ -43,6 +46,14 @@ class PartnerApplicationController extends Controller
         $a = PartnerApplication::create($d + ['status' => 'new']);
         AuditLog::create(['user_id' => null, 'user_name' => 'hibra.org', 'action' => 'Received', 'area' => 'partners.applications',
             'subject' => 'Partner application from '.$a->company, 'ip' => $request->ip()]);
+
+        // System > General > Partner e-mail hears of it; a mail fault does not lose the application.
+        if (($to = \App\Models\Setting::get('site.partner_email', 'partner@hibra.org')) && config('mail.default') !== 'log') {
+            rescue(fn () => \Illuminate\Support\Facades\Mail::raw(
+                "A new partner application came from hibra.org.\n\nCompany: {$a->company}\nPerson: {$a->contact_name}\nE-mail: {$a->email}\nPhone: {$a->phone}\n\nOpen Partners > Applications in the admin to approve or turn it down.",
+                fn ($m) => $m->to($to)->replyTo($a->email, $a->contact_name)->subject('Partner application: '.$a->company)
+            ), null, false);
+        }
 
         return response()->json(['id' => $a->id], 201);
     }

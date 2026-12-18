@@ -36,6 +36,7 @@ class AuthController extends Controller
         $email = mb_strtolower($data['email']);
         $key = 'admin-login|'.$email.'|'.$request->ip();
         $limit = (int) Setting::get('security.attempts', config('admin.sign_in_attempts'));
+        $lock = 60 * \App\Support\Policy::int('security.lock_minutes', 1);
 
         if (RateLimiter::tooManyAttempts($key, $limit)) {
             Audit::security('locked', $email);
@@ -47,7 +48,7 @@ class AuthController extends Controller
         // Hash::check runs even without a user, so a wrong e-mail takes as long as a wrong password.
         $ok = Hash::check($data['password'], $user?->password ?? '$2y$12$'.str_repeat('a', 53));
         if (! $user || ! $ok || ! $user->isTeam() || $user->status !== 'active') {
-            RateLimiter::hit($key, 60);
+            RateLimiter::hit($key, $lock);
             Audit::security('sign_in_failed', $email, $user?->id);
 
             return back()->withErrors(['email' => 'The e-mail or password is wrong.'])->onlyInput('email');
@@ -82,14 +83,14 @@ class AuthController extends Controller
         $request->validate(['code' => 'required|string|max:10']);
 
         $key = 'admin-code|'.$user->id;
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, \App\Support\Policy::int('security.code_attempts', 5))) {
             Audit::security('locked', $user->email, $user->id);
 
             return back()->withErrors(['code' => 'Too many wrong codes. Wait '.RateLimiter::availableIn($key).' seconds.']);
         }
         $step = Totp::verify($user->two_factor_secret, $request->input('code'), $user->two_factor_last_step);
         if ($step === null) {
-            RateLimiter::hit($key, 300);
+            RateLimiter::hit($key, 60 * \App\Support\Policy::int('security.code_lock_minutes', 5));
             Audit::security('code_failed', $user->email, $user->id);
 
             return back()->withErrors(['code' => 'That code is wrong or already used.']);
@@ -128,12 +129,12 @@ class AuthController extends Controller
         }
         $request->validate(['code' => 'required|string|max:10']);
         $key = 'admin-code|'.$user->id;
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, \App\Support\Policy::int('security.code_attempts', 5))) {
             return back()->withErrors(['code' => 'Too many wrong codes. Wait '.RateLimiter::availableIn($key).' seconds.']);
         }
         $step = Totp::verify($secret, $request->input('code'));
         if ($step === null) {
-            RateLimiter::hit($key, 300);
+            RateLimiter::hit($key, 60 * \App\Support\Policy::int('security.code_lock_minutes', 5));
 
             return back()->withErrors(['code' => 'That code is wrong. Check the time on your phone and try again.']);
         }
@@ -172,6 +173,13 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $request->session()->put('admin.2fa', $user->id);
+        $request->session()->put('admin.started', time());
+        $request->session()->put('admin.ip', $request->ip());
+        // One device at a time: this sign-in ends the account's other sessions.
+        if (Setting::get('security.single_session', 'many') === 'one' && config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())->delete();
+        }
         $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
         Audit::security('signed_in', $user->email, $user->id);
 

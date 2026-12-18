@@ -43,9 +43,9 @@ class SortTest extends TestCase
         for ($i = 0; $i < 60; $i++) {
             SecurityLog::create(['email' => "u$i@example.test", 'event' => 'signed_in', 'ip' => '203.0.113.1']);
         }
-        $this->get($this->url('system/logging?tab=security'))->assertSee('Showing <b>1–50</b> of <b>60</b>', false)
+        $this->get($this->url('system/logging?tab=security'))->assertSee('Showing <b>1–25</b> of <b>60</b>', false)
             ->assertSee('aria-current="page">1<', false)->assertSee('rel="next"', false);
-        $this->get($this->url('system/logging?tab=security&page=2'))->assertSee('Showing <b>51–60</b> of <b>60</b>', false);
+        $this->get($this->url('system/logging?tab=security&page=3'))->assertSee('Showing <b>51–60</b> of <b>60</b>', false);
     }
 
     public function test_resource_sorts_by_a_related_name(): void

@@ -59,7 +59,7 @@ class ProfileController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'current' => 'required|string',
-            'password' => 'required|string|min:12|max:200|confirmed',
+            'password' => ['required', 'string', 'confirmed', \App\Support\Policy::password()],
         ]);
         if (! Hash::check($data['current'], $user->password)) {
             throw ValidationException::withMessages(['current' => 'That is not your current password.']);
@@ -67,7 +67,7 @@ class ProfileController extends Controller
         if (Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['password' => 'Choose a password you have not used here.']);
         }
-        $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
+        $user->forceFill(['password' => $data['password'], 'must_change_password' => false, 'password_changed_at' => now()])->save();
         Audit::security('password_changed', $user->email, $user->id);
 
         return redirect()->route('admin.overview')->with('ok', 'Your password is changed.');

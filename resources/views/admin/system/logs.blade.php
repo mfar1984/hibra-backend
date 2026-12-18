@@ -35,7 +35,7 @@
     </tr></thead>
     <tbody>
     @forelse ($rows as $r)
-        <tr><td class="mono">{{ $r->created_at->format('j M Y, H:i:s') }}</td><td>{{ $r->user_name }}</td>
+        <tr><td class="mono">{{ $r->created_at->shownTime(true) }}</td><td>{{ $r->user_name }}</td>
             <td><span class="pill {{ ['Deleted' => 'bad', 'Suspended' => 'bad', 'Revoked' => 'bad', 'Created' => 'ok', 'Activated' => 'ok', 'Exported' => 'nt', 'Tested' => 'nt'][$r->action] ?? 'blue' }}">{{ $r->action }}</span></td>
             <td class="dim">{{ $areas[$r->area] ?? $r->area }}</td>
             <td class="wrap">{{ $r->subject }}</td><td class="mono">{{ $r->ip ?? '–' }}</td></tr>
@@ -54,7 +54,7 @@
     <tbody>
     @forelse ($rows as $r)
         @php [$label, $cls] = $events[$r->event] ?? [$r->event, 'nt']; @endphp
-        <tr><td class="mono">{{ $r->created_at->format('j M Y, H:i:s') }}</td><td>{{ $r->email ?? '–' }}</td>
+        <tr><td class="mono">{{ $r->created_at->shownTime(true) }}</td><td>{{ $r->email ?? '–' }}</td>
             <td><span class="pill {{ $cls }}">{{ $label }}</span></td><td class="mono">{{ $r->ip ?? '–' }}</td>
             <td class="dim" title="{{ $r->user_agent }}">{{ \App\Http\Controllers\Admin\ProfileController::browser((string) $r->user_agent) }}</td></tr>
     @empty

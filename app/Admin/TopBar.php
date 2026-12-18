@@ -62,7 +62,7 @@ class TopBar
         }
         if ($me->allows('firewalls.activations', 'V')) {
             foreach (Licence::where('status', 'active')->whereBetween('ends_on', [today(), today()->addDays(30)])->orderBy('ends_on')->limit(5)->get() as $l) {
-                $n->push(['at' => $l->ends_on->copy()->subDays(30), 'text' => 'Licence '.$l->key.' ends on '.$l->ends_on->format('j M Y'), 'where' => 'Activations', 'href' => route('admin.r.index', 'licences'), 'kind' => 'warn', 'icon' => 'key']);
+                $n->push(['at' => $l->ends_on->copy()->subDays(30), 'text' => 'Licence '.$l->key.' ends on '.$l->ends_on->shownDate(), 'where' => 'Activations', 'href' => route('admin.r.index', 'licences'), 'kind' => 'warn', 'icon' => 'key']);
             }
             foreach (Activation::where('result', 'activated')->where('created_at', '>=', now()->subDays(7))->latest('created_at')->limit(5)->get() as $a) {
                 $n->push(['at' => $a->created_at, 'text' => ($a->uid ?: 'A firewall').' activated', 'where' => 'Activations', 'href' => route('admin.r.index', 'activations'), 'kind' => 'ok', 'icon' => 'shield']);

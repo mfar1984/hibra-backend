@@ -28,8 +28,21 @@ class AdminAuth
             return redirect()->route('admin.login');
         }
 
-        if ($user->must_change_password && ! $request->routeIs('admin.profile*', 'admin.logout')) {
-            return redirect()->route('admin.profile')->with('warn', 'Choose a new password before you go on.');
+        // System > General > Security: longest session, and signing out when the address changes.
+        $hours = \App\Support\Policy::int('security.session_max_hours', 12);
+        $started = (int) $request->session()->get('admin.started', time());
+        $moved = Setting::get('security.bind_ip', 'keep') === 'out' && $request->session()->get('admin.ip', $request->ip()) !== $request->ip();
+        if (($hours > 0 && time() - $started > $hours * 3600) || $moved) {
+            \App\Support\Audit::security('signed_out', $user->email, $user->id);
+            Auth::logout();
+            $request->session()->invalidate();
+
+            return redirect()->route('admin.login')->withErrors(['email' => $moved ? 'You were signed out because your address changed. Sign in again.' : 'Your session reached its time limit. Sign in again.']);
+        }
+
+        $expired = \App\Support\Policy::passwordExpired($user);
+        if (($user->must_change_password || $expired) && ! $request->routeIs('admin.profile*', 'admin.logout')) {
+            return redirect()->route('admin.profile', ['tab' => 'password'])->with('warn', $expired ? 'Your password is too old. Choose a new one before you go on.' : 'Choose a new password before you go on.');
         }
 
         return $next($request);

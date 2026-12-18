@@ -14,8 +14,8 @@
         @php $m = $c['map'][is_bool($v) ? (int) $v : (string) $v] ?? [$v, 'nt']; @endphp
         @if ($v !== null && $v !== '')<span class="pill {{ $m[1] }}">{{ $m[0] }}</span>@else – @endif
         @break
-    @case('date'){{ $v ? \Illuminate\Support\Carbon::parse($v)->format('j M Y') : '–' }}@break
-    @case('datetime')<span class="mono">{{ $v ? \Illuminate\Support\Carbon::parse($v)->format('j M, H:i') : '–' }}</span>@break
+    @case('date'){{ $v ? \Illuminate\Support\Carbon::parse($v)->shownDate() : '–' }}@break
+    @case('datetime')<span class="mono">{{ $v ? \Illuminate\Support\Carbon::parse($v)->shownTime() : '–' }}</span>@break
     @case('ago'){{ $v ? \Illuminate\Support\Carbon::parse($v)->diffForHumans() : 'Never' }}@break
     @case('bytes'){{ $v ? \Illuminate\Support\Number::fileSize((int) $v, 1) : '–' }}@break
     @case('count'){{ number_format((int) $v) }}@break

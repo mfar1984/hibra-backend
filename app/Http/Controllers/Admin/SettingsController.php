@@ -24,19 +24,22 @@ class SettingsController extends Controller
 
         $values = [];
         foreach ($tabs[$tab]['fields'] as $key => $f) {
+            if (isset($f['heading'])) {
+                continue;
+            }
             $values[$key] = ($f['type'] ?? '') === 'secret' ? '' : Setting::get($key, $f['default'] ?? '');
         }
 
         return view('admin.system.settings', [
             'page' => $page,
             'title' => $page === 'general' ? 'General' : 'Integration',
-            'intro' => $page === 'general' ? 'The site\'s own details and how sign-in is guarded.' : 'Services the portal talks to.',
+            'intro' => $page === 'general' ? 'The site and company details, sign-in rules and the API.' : 'Services the portal talks to.',
             'tabs' => $tabs,
             'tab' => $tab,
             'values' => $values,
-            'saved' => collect($tabs[$tab]['fields'])->filter(fn ($f, $k) => ($f['type'] ?? '') === 'secret' && Setting::has($k))->keys()->all(),
+            'saved' => collect($tabs[$tab]['fields'])->reject(fn ($f) => isset($f['heading']))->filter(fn ($f, $k) => ($f['type'] ?? '') === 'secret' && Setting::has($k))->keys()->all(),
             'timezones' => DateTimeZone::listIdentifiers(),
-            'keys' => $tab === 'keys' ? ApiKey::latest()->get() : collect(),
+            'keys' => $tab === 'api' && $request->user()->allows('system.integration', 'V') ? ApiKey::latest()->get() : null,
             'area' => "system.$page",
         ]);
     }
@@ -47,8 +50,9 @@ class SettingsController extends Controller
         $tab = $request->input('tab');
         abort_unless(isset($tabs[$tab]) && $tabs[$tab]['fields'], 404);
 
+        $fields = array_filter($tabs[$tab]['fields'], fn ($f) => ! isset($f['heading']));
         $rules = [];
-        foreach ($tabs[$tab]['fields'] as $key => $f) {
+        foreach ($fields as $key => $f) {
             $name = str_replace('.', '__', $key);
             $rules[$name] = match ($f['type'] ?? 'text') {
                 'email' => 'nullable|email|max:250',
@@ -66,9 +70,12 @@ class SettingsController extends Controller
         if ($tab === 'security') {
             $this->guardOwnAddress($request, (string) ($data['security__admin_ips'] ?? ''));
         }
+        if ($tab === 'api') {
+            self::checkRanges((string) ($data['api__allow_ips'] ?? ''), 'api__allow_ips');
+        }
 
         $changed = [];
-        foreach ($tabs[$tab]['fields'] as $key => $f) {
+        foreach ($fields as $key => $f) {
             $name = str_replace('.', '__', $key);
             $new = trim((string) ($data[$name] ?? ''));
             if (($f['type'] ?? '') === 'secret') {
@@ -133,7 +140,7 @@ class SettingsController extends Controller
         [$key, $plain] = ApiKey::issue($data['name'], $request->user()->id);
         Audit::record('Created', 'system.integration', 'API key '.$key->name.' ('.$key->prefix.'…)');
 
-        return redirect()->route('admin.integration', ['tab' => 'keys'])->with('newkey', $plain);
+        return redirect()->route('admin.general', ['tab' => 'api'])->with('newkey', $plain);
     }
 
     public function revokeKey(ApiKey $key)
@@ -143,25 +150,30 @@ class SettingsController extends Controller
             Audit::record('Revoked', 'system.integration', 'API key '.$key->name.' ('.$key->prefix.'…)');
         }
 
-        return redirect()->route('admin.integration', ['tab' => 'keys'])->with('ok', 'The key no longer works.');
+        return redirect()->route('admin.general', ['tab' => 'api'])->with('ok', 'The key no longer works.');
     }
 
     // Refuse an address list that would shut out the admin saving it.
     private function guardOwnAddress(Request $request, string $list): void
     {
-        foreach (array_filter(array_map('trim', preg_split('/[\r\n,]+/', $list))) as $entry) {
-            [$ip, $bits] = array_pad(explode('/', $entry, 2), 2, null);
-            $v6 = str_contains($ip, ':');
-            if (! filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > ($v6 ? 128 : 32)))) {
-                throw ValidationException::withMessages(['security__admin_ips' => '"'.$entry.'" is not an address or range.']);
-            }
-        }
+        self::checkRanges($list, 'security__admin_ips');
         $old = Setting::get('security.admin_ips');
         Setting::put('security.admin_ips', $list);
         $ok = AdminAuth::addressAllowed($request->ip());
         Setting::put('security.admin_ips', $old);
         if (! $ok) {
             throw ValidationException::withMessages(['security__admin_ips' => 'Your own address ('.$request->ip().') is not in the list, so saving would lock you out.']);
+        }
+    }
+
+    private static function checkRanges(string $list, string $field): void
+    {
+        foreach (array_filter(array_map('trim', preg_split('/[\r\n,]+/', $list))) as $entry) {
+            [$ip, $bits] = array_pad(explode('/', $entry, 2), 2, null);
+            $v6 = str_contains($ip, ':');
+            if (! filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > ($v6 ? 128 : 32)))) {
+                throw ValidationException::withMessages([$field => '"'.$entry.'" is not an address or range.']);
+            }
         }
     }
 }

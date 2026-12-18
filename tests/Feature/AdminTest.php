@@ -102,9 +102,9 @@ class AdminTest extends TestCase
     public function test_logs_cannot_be_changed_or_deleted(): void
     {
         $su = $this->member();
-        $this->signedIn($su)->post($this->url('system/general'), ['tab' => 'site', 'site__name' => 'HibraOS Test', 'site__timezone' => 'Asia/Kuala_Lumpur'])->assertSessionHas('ok');
+        $this->signedIn($su)->post($this->url('system/general'), ['tab' => 'general', 'site__name' => 'HibraOS Test', 'site__timezone' => 'Asia/Kuala_Lumpur'])->assertSessionHas('ok');
         $line = AuditLog::first();
-        $this->assertSame('Site: Site name', $line->subject);
+        $this->assertSame('General: Site name', $line->subject);
         $this->expectException(LogicException::class);
         $line->delete();
     }
@@ -135,7 +135,7 @@ class AdminTest extends TestCase
         ])->assertRedirect();
         $staff = User::where('email', 'staff@example.test')->first();
         $this->assertTrue($staff->must_change_password);
-        $this->signedIn($staff)->get($this->url())->assertRedirect(route('admin.profile'));
+        $this->signedIn($staff)->get($this->url())->assertRedirect(route('admin.profile', ['tab' => 'password']));
 
         $this->signedIn($su)->delete($this->url('system/accounts/'.$su->id))->assertStatus(422);
         $this->signedIn($staff->fresh())->withSession(['admin.2fa' => $staff->id]);

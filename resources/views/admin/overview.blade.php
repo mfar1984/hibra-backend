@@ -16,7 +16,7 @@
         <h2>Latest changes <a href="{{ route('admin.logs') }}">Audit Log</a></h2>
         <table><tbody>
         @forelse ($changes as $r)
-            <tr><td class="mono">{{ $r->created_at->format('j M, H:i') }}</td><td>{{ $r->user_name }}</td><td class="wrap">{{ $r->action }}: {{ $r->subject }}</td></tr>
+            <tr><td class="mono">{{ $r->created_at->shownTime() }}</td><td>{{ $r->user_name }}</td><td class="wrap">{{ $r->action }}: {{ $r->subject }}</td></tr>
         @empty
             <tr><td class="empty">No changes yet.</td></tr>
         @endforelse
@@ -27,7 +27,7 @@
         <table><tbody>
         @forelse ($security as $r)
             @php [$label, $cls] = $events[$r->event] ?? [$r->event, 'nt']; @endphp
-            <tr><td class="mono">{{ $r->created_at->format('j M, H:i') }}</td><td>{{ $r->email }}</td><td><span class="pill {{ $cls }}">{{ $label }}</span></td><td class="mono">{{ $r->ip }}</td></tr>
+            <tr><td class="mono">{{ $r->created_at->shownTime() }}</td><td>{{ $r->email }}</td><td><span class="pill {{ $cls }}">{{ $label }}</span></td><td class="mono">{{ $r->ip }}</td></tr>
         @empty
             <tr><td class="empty">No sign-ins yet.</td></tr>
         @endforelse

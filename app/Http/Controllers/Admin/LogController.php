@@ -32,7 +32,7 @@ class LogController extends Controller
             'tab' => $tab,
             'sort' => $this->sort($request, $tab),
             'totals' => ['audit' => AuditLog::count(), 'security' => SecurityLog::count()],
-            'rows' => $this->query($request, $tab)->paginate(50)->withQueryString(),
+            'rows' => $this->query($request, $tab)->paginate((int) \App\Models\Setting::get('site.per_page', 25))->withQueryString(),
             'people' => User::where('kind', '!=', 'customer')->orderBy('name')->get(['id', 'name']),
             'areas' => collect(config('admin.areas'))->collapse(),
             'events' => self::EVENTS,
