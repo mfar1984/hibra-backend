@@ -20,6 +20,7 @@ class LogController extends Controller
         'code_set_up' => ['Code app set up', 'blue'],
         'locked' => ['Held back', 'bad'],
         'password_changed' => ['Password changed', 'blue'],
+        'signed_out_others' => ['Other devices signed out', 'blue'],
     ];
 
     public function index(Request $request)

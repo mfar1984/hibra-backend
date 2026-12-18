@@ -28,6 +28,8 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::get('search', [TopBarController::class, 'search'])->middleware('throttle:60,1')->name('search');
         Route::post('notifications/seen', [TopBarController::class, 'seen'])->name('notifications.seen');
         Route::post('me/password', [ProfileController::class, 'password'])->name('profile.password');
+        Route::post('me', [ProfileController::class, 'update'])->name('profile.update');
+        Route::post('me/devices/sign-out', [ProfileController::class, 'signOutOthers'])->middleware('throttle:10,1')->name('profile.devices');
 
         foreach (['general', 'integration'] as $page) {
             Route::get("system/$page", [SettingsController::class, 'show'])->defaults('page', $page)->middleware("admin.can:system.$page,V")->name($page);
