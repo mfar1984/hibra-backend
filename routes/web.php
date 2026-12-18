@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\TopBarController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingsController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,8 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::post('sign-out', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', OverviewController::class)->name('overview');
         Route::get('me', [ProfileController::class, 'show'])->name('profile');
+        Route::get('search', [TopBarController::class, 'search'])->middleware('throttle:60,1')->name('search');
+        Route::post('notifications/seen', [TopBarController::class, 'seen'])->name('notifications.seen');
         Route::post('me/password', [ProfileController::class, 'password'])->name('profile.password');
 
         foreach (['general', 'integration'] as $page) {

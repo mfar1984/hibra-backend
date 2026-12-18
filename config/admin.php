@@ -7,6 +7,9 @@ return [
     'path' => env('ADMIN_PATH') ?: 'hq-'.substr(hash('sha256', 'hibra-admin|'.env('APP_KEY', '')), 0, 12),
 
     // After this many wrong sign-ins in a minute, the address and e-mail wait.
+    // Shown at the foot of the sidebar.
+    'version' => '1.0',
+
     'sign_in_attempts' => 5,
 
     // Sidebar: groups fold; a page shows only to roles that may view its area.

@@ -41,15 +41,65 @@
         @endforeach
         </div>
         <div class="side-foot">
-            <a class="me" href="{{ route('admin.profile') }}"><span class="av">{{ $me->initials() }}</span><span>{{ $me->name }}<small>{{ $me->role?->name }}</small></span></a>
-            <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="out" title="Sign out" aria-label="Sign out">@include('admin.partials.icon', ['name' => 'out'])</button></form>
+            <span class="up"><i></i>{{ request()->getHost() }}</span>
+            <span>HibraOS Portal {{ config('admin.version') }} · Laravel {{ \Illuminate\Foundation\Application::VERSION }}</span>
         </div>
     </nav>
     <div class="main">
+        @php
+            $counts = \App\Admin\TopBar::counts($me);
+            $notices = \App\Admin\TopBar::notices($me);
+            $unread = $notices->where('unread', true)->count();
+        @endphp
         <header class="bar">
             <button type="button" class="burger" id="burger" aria-label="Menu">@include('admin.partials.icon', ['name' => 'menu'])</button>
-            <span class="crumb">@hasSection('group')@yield('group') / @endif<b>@yield('title')</b></span>
+            <span class="hello">{{ \App\Admin\TopBar::greeting() }}, {{ $me->name }}<small>{{ now()->format('l, j F Y') }}</small></span>
+            <span class="sp"></span>
+            <div class="search" id="search" data-url="{{ route('admin.search') }}">
+                @include('admin.partials.icon', ['name' => 'search'])
+                <input type="search" id="search-q" placeholder="Search firewalls, customers, partners, keys" autocomplete="off" aria-label="Search" aria-controls="search-out">
+                <kbd>Ctrl K</kbd>
+                <div class="drop results" id="search-out" hidden></div>
+            </div>
+            <div class="pop">
+                <button type="button" class="ib" data-pop="bell" aria-label="Notifications" aria-expanded="false">@include('admin.partials.icon', ['name' => 'bell'])@if ($unread)<span class="n" id="bell-n">{{ $unread }}</span>@endif</button>
+                <div class="drop notices" id="bell" hidden>
+                    <h4>Notifications @if ($unread)<form method="post" action="{{ route('admin.notifications.seen') }}" id="seen-form">@csrf<button class="link">Mark all read</button></form>@endif</h4>
+                    @forelse ($notices as $x)
+                        <a class="nt {{ $x['unread'] ? 'unread' : '' }}" href="{{ $x['href'] }}"><i class="i-{{ $x['kind'] }}">@include('admin.partials.icon', ['name' => $x['icon']])</i><span>{{ $x['text'] }}<small>{{ $x['at']->isFuture() ? 'Today' : $x['at']->diffForHumans() }} · {{ $x['where'] }}</small></span></a>
+                    @empty
+                        <p class="none">Nothing needs you right now.</p>
+                    @endforelse
+                </div>
+            </div>
+            <div class="pop">
+                <button type="button" class="ib" data-pop="help" aria-label="Help" aria-expanded="false">@include('admin.partials.icon', ['name' => 'help'])</button>
+                <div class="drop menu" id="help" hidden>
+                    <p class="hint"><kbd>Ctrl K</kbd> search from any page · <kbd>Esc</kbd> closes</p>
+                    <a href="{{ \App\Models\Setting::get('site.url', 'https://www.hibra.org') }}" target="_blank" rel="noopener">@include('admin.partials.icon', ['name' => 'globe'])Public website</a>
+                    @if ($me->allows('content.notes', 'V'))<a href="{{ route('admin.r.index', 'notes') }}">@include('admin.partials.icon', ['name' => 'book'])Release notes</a>@endif
+                    @if ($mail = \App\Models\Setting::get('site.support_email'))<a href="mailto:{{ $mail }}">@include('admin.partials.icon', ['name' => 'mail'])Support: {{ $mail }}</a>@endif
+                </div>
+            </div>
+            <span class="vr"></span>
+            <div class="pop">
+                <button type="button" class="user" data-pop="me" aria-label="Your account" aria-expanded="false"><span class="av">{{ $me->initials() }}</span><span class="nm">{{ $me->name }}<small>{{ $me->role?->name }}</small></span></button>
+                <div class="drop menu" id="me" hidden>
+                    <div class="who"><span class="av">{{ $me->initials() }}</span><span><b>{{ $me->name }}</b><small>{{ $me->email }} · {{ $me->role?->name }}</small></span></div>
+                    <a href="{{ route('admin.profile') }}">@include('admin.partials.icon', ['name' => 'user'])My account</a>
+                    @if ($me->allows('system.logging', 'V'))<a href="{{ route('admin.logs', ['tab' => 'security', 'who' => $me->id]) }}">@include('admin.partials.icon', ['name' => 'clock'])My sign-ins</a>@endif
+                    <div class="sep"></div>
+                    <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="out-btn">@include('admin.partials.icon', ['name' => 'out'])Sign out</button></form>
+                </div>
+            </div>
         </header>
+        <div class="bar2">
+            <span class="crumb">@hasSection('group')@yield('group') / @endif<b>@yield('title')</b></span>
+            <span class="sp"></span>
+            @foreach ($counts as $c)
+                <a class="cnt" href="{{ $c['href'] }}"><i class="{{ $c['dot'] }}"></i><b>{{ $c['n'] }}</b> {{ $c['text'] }}</a>
+            @endforeach
+        </div>
         <div class="page">
             @foreach (['ok' => 'ok', 'err' => 'bad', 'warn' => 'warn'] as $k => $c)
                 @if (session($k))<div class="flash {{ $c }}" role="status">{{ session($k) }}</div>@endif
