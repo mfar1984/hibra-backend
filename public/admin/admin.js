@@ -1,13 +1,5 @@
-// HibraOS admin: folding sidebar groups, menu on small screens, confirmations,
+// HibraOS admin: menu on small screens, confirmations,
 // copy buttons and filters that apply when chosen. No inline scripts (CSP).
-document.querySelectorAll('.grp').forEach((g) => {
-    g.addEventListener('click', () => {
-        const open = !g.classList.contains('open');
-        g.classList.toggle('open', open);
-        g.setAttribute('aria-expanded', String(open));
-        g.nextElementSibling.hidden = !open;
-    });
-});
 const burger = document.getElementById('burger');
 if (burger) {
     burger.addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.toggle('nav-open'); });
