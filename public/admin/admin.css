@@ -25,10 +25,11 @@ svg { width: 17px; height: 17px; flex: none; }
 .grp::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid #7f95bf; border-bottom: 1.5px solid #7f95bf; transform: rotate(-45deg); transition: transform .15s; }
 .grp.open { background: #ffffff0d; }
 .grp.open::after { transform: rotate(45deg); }
-.sub .it { position: relative; padding-left: 37px; color: #b4c5e8; }
-.sub .it::before { content: ''; position: absolute; left: 18px; top: 0; bottom: 0; width: 1px; background: #ffffff22; }
+.nav .sub { position: relative; }
+.nav .sub::before { content: ''; position: absolute; left: 28px; top: 2px; bottom: 2px; width: 1px; background: #ffffff22; }
+.sub .it { position: relative; width: calc(100% - 50px); margin-left: 40px; padding-left: 10px; color: #b4c5e8; }
 .it.on { background: #2468f2; color: #fff; font-weight: 600; }
-.sub .it.on::before { background: #8db4ff; width: 2px; }
+.sub .it.on::before { content: ''; position: absolute; left: -12.5px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: #8db4ff; }
 .top svg { color: #9fb4dc; } .top.on svg { color: #fff; }
 .side-foot { margin-top: auto; display: flex; align-items: center; gap: 6px; padding: 12px 10px 12px 14px; border-top: 1px solid #ffffff1a; }
 .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; text-decoration: none !important; padding: 4px; border-radius: 6px; }
