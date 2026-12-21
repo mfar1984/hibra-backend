@@ -67,6 +67,7 @@ class ResourceController extends Controller
     {
         $r = Resources::get($slug);
         $this->can($request, $r, 'C');
+        abort_if($r['noadd'], 404);
         $row = new $r['model'];
         foreach ($r['fields'] as $k => $f) {
             if (array_key_exists('default', $f)) {
@@ -81,6 +82,7 @@ class ResourceController extends Controller
     {
         $r = Resources::get($slug);
         $this->can($request, $r, 'C');
+        abort_if($r['noadd'], 404);
         $row = new $r['model'];
         $this->fill($request, $r, $row);
         if ($slug === 'licences') {

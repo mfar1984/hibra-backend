@@ -9,6 +9,10 @@
     @if ($r['slug'] === 'licences' && $row->exists)
         <div class="row"><label>Key</label><div class="plain"><code class="key">{{ $row->key }}</code></div></div>
     @endif
+    @foreach ($row->exists ? $r['facts'] : [] as $fact)
+        @php $shown = \App\Admin\Resources::value($row, $fact[0]); @endphp
+        @if ($shown !== null && $shown !== '')<div class="row"><label>{{ $fact[1] }}</label><div class="plain" style="overflow-wrap:anywhere">{{ $shown }}</div></div>@endif
+    @endforeach
     @foreach ($r['fields'] as $k => $f)
         @php $type = $f['type'] ?? 'text'; $val = old($k, $row->{$k}); @endphp
         <div class="row">

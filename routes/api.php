@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 // Firewalls activate with their licence key, without an API key of their own.
 Route::post('v1/activate', [\App\Http\Controllers\Api\ActivationController::class, 'store'])->middleware('throttle:activate');
 
+// Firewalls whose admin chose to share send what their own WAF rules look for; the signed
+// licence answer says which firewall speaks.
+Route::post('v1/patterns', [\App\Http\Controllers\Api\PatternController::class, 'store'])->middleware('throttle:patterns');
+
 // The logos in the Partner Locator, loaded by visitors' browsers: only of listed partners.
 Route::get('v1/partners/{partner}/logo', function (\App\Models\Partner $partner) {
     abort_unless($partner->status === 'active' && $partner->listed, 404);

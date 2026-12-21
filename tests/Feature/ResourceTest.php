@@ -38,7 +38,7 @@ class ResourceTest extends TestCase
         $su = $this->as('Super Admin');
         foreach (Resources::all() as $slug => $r) {
             $su->get($this->url($slug))->assertOk()->assertSee($r['title']);
-            if (empty($r['readonly'])) {
+            if (empty($r['readonly']) && empty($r['noadd'])) {
                 $su->get($this->url($slug.'/new'))->assertOk();
             }
         }

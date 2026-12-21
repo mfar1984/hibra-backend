@@ -20,6 +20,11 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Cache\RateLimiting\Limit::perMinute(20)->by('act-m|'.$r->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(200)->by('act-h|'.$r->ip()),
         ]);
+        // Firewalls sending patterns: a firewall sends a few times a day at most.
+        \Illuminate\Support\Facades\RateLimiter::for('patterns', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(12)->by('pat-m|'.$r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('pat-h|'.$r->ip()),
+        ]);
         // Dates and times in the admin follow System > General > Region and display.
         $fmt = fn (string $key, string $def) => rescue(fn () => Setting::get($key, $def), $def, false);
         foreach ([\Illuminate\Support\Carbon::class, \Carbon\CarbonImmutable::class] as $c) {

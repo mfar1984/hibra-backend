@@ -56,6 +56,17 @@ class LicenceSigner
         return ['licence' => $body, 'signature' => base64_encode(sodium_crypto_sign_detached($body, self::secret()))];
     }
 
+    // Whether this portal signed exactly that text: how a firewall shows the answer it was given.
+    public static function verify(string $body, string $signature): bool
+    {
+        $sig = base64_decode($signature, true);
+        if (! self::ready() || $sig === false || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
+            return false;
+        }
+
+        return sodium_crypto_sign_verify_detached($sig, $body, sodium_crypto_sign_publickey_from_secretkey(self::secret()));
+    }
+
     private static function secret(): string
     {
         $raw = base64_decode(trim((string) file_get_contents(self::path())), true);

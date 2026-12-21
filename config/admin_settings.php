@@ -79,6 +79,7 @@ return [
             'api.key_days' => ['label' => 'Keys stop working after', 'type' => 'select', 'default' => '0', 'options' => ['0' => 'Never', '90' => '90 days', '180' => '180 days', '365' => '365 days']],
             '#accepts' => ['heading' => 'What the API accepts'],
             'api.applications' => ['label' => 'Partner applications', 'help' => 'Sent from the Partner Application page', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Accepted', 'off' => 'Refused']],
+            'api.patterns' => ['label' => 'Patterns from firewalls', 'help' => 'What the own WAF rules of firewalls look for, from those whose admin chose to share; needs no API key', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Accepted', 'off' => 'Refused']],
             'api.activations' => ['label' => 'Firewall activations', 'help' => 'Licence keys and trials from firewalls; needs no API key', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Accepted', 'off' => 'Refused']],
         ]],
     ],

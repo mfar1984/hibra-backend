@@ -294,6 +294,24 @@ class Resources
                 ],
             ],
 
+            'patterns' => [
+                'model' => Models\PatternReport::class, 'area' => 'threats.patterns', 'group' => 'Threat Map',
+                'title' => 'Patterns', 'single' => 'pattern', 'noadd' => true,
+                'intro' => 'What the own WAF rules of firewalls look for, from firewalls whose admin chose to send them. Study each, and put the good ones into the rule pack every firewall gets. No address of a visitor is here, and none is sent.',
+                'with' => ['firewall'], 'order' => ['updated_at', 'desc'], 'search' => ['value', 'path'],
+                'filters' => ['status' => ['label' => 'Status', 'options' => Models\PatternReport::STATUSES]],
+                'columns' => [
+                    ['updated_at', 'Received', 'datetime'], ['says', 'Pattern', 'wrap'], ['met_of', 'Met in a flood'],
+                    ['firewalls', 'Firewalls', 'count'], ['firewall.hostname', 'Sent by'],
+                    ['status', 'Status', 'pill', 'map' => ['new' => ['Waiting', 'warn'], 'studying' => ['Being studied', 'blue'], 'accepted' => ['In the rule pack', 'ok'], 'rejected' => ['Not used', 'nt']]],
+                ],
+                'facts' => [['says', 'Pattern'], ['as_rule', 'As the firewall holds it'], ['met_of', 'Met in a flood'], ['flood', 'That flood'], ['firewalls', 'Firewalls that sent it'], ['from', 'Sent by']],
+                'fields' => [
+                    'status' => ['label' => 'Status', 'type' => 'select', 'options' => Models\PatternReport::STATUSES, 'rules' => 'required'],
+                    'note' => ['label' => 'Notes', 'help' => 'What you found, and the number of the rule it became', 'type' => 'textarea', 'rules' => 'nullable|max:2000'],
+                ],
+            ],
+
             // Content
             'advisories' => [
                 'model' => Models\Advisory::class, 'area' => 'content.advisories', 'group' => 'Content',
@@ -343,7 +361,7 @@ class Resources
     {
         $r = static::all()[$slug] ?? abort(404);
 
-        return $r + ['slug' => $slug, 'readonly' => false, 'with' => [], 'counts' => [], 'filters' => [], 'fields' => [], 'actions' => [], 'search' => []];
+        return $r + ['slug' => $slug, 'readonly' => false, 'noadd' => false, 'facts' => [], 'with' => [], 'counts' => [], 'filters' => [], 'fields' => [], 'actions' => [], 'search' => []];
     }
 
     // Values worked out from a row rather than read from a column.
@@ -360,6 +378,13 @@ class Resources
                 .(($row->sectors ?? []) ? ' · for '.implode(', ', array_map(fn ($k) => strtolower(config('partners.sectors.'.$k, $k)), $row->sectors)) : '')
                 .($row->staff ? ' · '.config('partners.staff.'.$row->staff, $row->staff).' staff' : '')) ?: null,
             'logo_state' => $row->logo_new_path ? 'new' : ($row->logo_path ? 'shown' : 'none'),
+            'says' => $row->says(),
+            'as_rule' => $row->asRule(),
+            'met_of' => $row->requests ? number_format($row->met).' of '.number_format($row->requests).' requests' : 'No flood to judge it by',
+            'flood' => $row->requests ? implode(', ', array_filter([$row->seen_on?->shownDate(), number_format($row->let_through).' let through', number_format($row->addresses).' addresses',
+                $row->seconds.' s', 'at most '.number_format($row->peak).' a second'])) : null,
+            'firewalls' => $row->firewalls(),
+            'from' => $row->firewall ? trim(($row->firewall->hostname ?: $row->firewall->uid).', HibraOS '.($row->version ?: '?').', rule pack '.($row->pack ?: '?')) : 'A firewall that is no longer listed',
             'fqdn' => $row->name.'.fw.'.\App\Models\Setting::get('cloudflare.domain', 'hibraos.com'),
             default => data_get($row, $key),
         };

@@ -38,6 +38,7 @@ return [
         ['title' => 'Threat Map', 'icon' => 'map', 'items' => [
             ['title' => 'Shared data', 'slug' => 'threats', 'area' => 'threats.shared'],
             ['title' => 'Sources', 'slug' => 'sources', 'area' => 'threats.sources'],
+            ['title' => 'Patterns', 'slug' => 'patterns', 'area' => 'threats.patterns'],
         ]],
         ['title' => 'Content', 'icon' => 'notes', 'items' => [
             ['title' => 'Security Advisories', 'slug' => 'advisories', 'area' => 'content.advisories'],
@@ -77,6 +78,7 @@ return [
         'Threat Map' => [
             'threats.shared' => 'Shared data',
             'threats.sources' => 'Sources',
+            'threats.patterns' => 'Patterns',
         ],
         'Content' => [
             'content.advisories' => 'Security Advisories',

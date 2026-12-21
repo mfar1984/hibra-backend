@@ -16,6 +16,8 @@ class Firewall extends Model
 
     public function reports() { return $this->hasMany(ThreatReport::class); }
 
+    public function patterns() { return $this->hasMany(PatternReport::class); }
+
     // Seen in the last 15 minutes.
     public function online(): bool { return $this->last_seen_at && $this->last_seen_at->gt(now()->subMinutes(15)); }
 

@@ -3,7 +3,7 @@
 @section('title', $r['title'])
 @section('intro', $r['intro'])
 @section('actions')
-    @if (! $r['readonly'] && auth()->user()->allows($r['area'], 'C'))<a class="btn" href="{{ route('admin.r.create', $r['slug']) }}">Add {{ $r['single'] }}</a>@endif
+    @if (! $r['readonly'] && ! $r['noadd'] && auth()->user()->allows($r['area'], 'C'))<a class="btn" href="{{ route('admin.r.create', $r['slug']) }}">Add {{ $r['single'] }}</a>@endif
 @endsection
 @section('content')
 @php $me = auth()->user(); $canEdit = $me->allows($r['area'], 'E'); $acts = $r['actions']; @endphp
