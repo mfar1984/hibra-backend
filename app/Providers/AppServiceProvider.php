@@ -25,6 +25,14 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Cache\RateLimiting\Limit::perMinute(12)->by('pat-m|'.$r->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('pat-h|'.$r->ip()),
         ]);
+        // Registering and setting a password: each sends an e-mail, so few from one address
+        // and few to one e-mail address. Typing the code has its own five tries as well.
+        \Illuminate\Support\Facades\RateLimiter::for('register', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by('reg-m|'.$r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(20)->by('reg-h|'.$r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(5)->by('reg-e|'.mb_strtolower(trim(is_string($r->input('email')) ? $r->input('email') : ''))),
+        ]);
+        \Illuminate\Support\Facades\RateLimiter::for('register-code', fn (\Illuminate\Http\Request $r) => \Illuminate\Cache\RateLimiting\Limit::perMinute(20)->by('reg-c|'.$r->ip()));
         // Dates and times in the admin follow System > General > Region and display.
         $fmt = fn (string $key, string $def) => rescue(fn () => Setting::get($key, $def), $def, false);
         foreach ([\Illuminate\Support\Carbon::class, \Carbon\CarbonImmutable::class] as $c) {

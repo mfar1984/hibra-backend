@@ -30,6 +30,12 @@ Also in the admin, each a list with search, filters, add and edit:
   and those sources.
 - **Content**: security advisories and release notes.
 
+Customers register themselves, with no approval: at `/register` in the portal, or
+from a firewall (`POST /api/v1/register`, then `/register/confirm`). A code sent by
+e-mail proves the address, so a mail server must be set under System > Integration.
+A registered key starts with no licence; a bought one is added to it. System >
+General > Portal closes registration.
+
 The admin is not at `/admin`: it sits on the path set by `ADMIN_PATH`. The
 root of the portal answers 404 until the partner and customer areas exist.
 

@@ -61,17 +61,17 @@ class Resources
                 'intro' => 'Licence keys, and every activation a firewall has asked for.',
                 'with' => ['organisation', 'partner', 'firewall'], 'order' => ['id', 'desc'],
                 'search' => ['key', 'model'],
-                'filters' => ['status' => ['label' => 'Status', 'options' => ['unused' => 'Not used yet', 'active' => 'Active', 'ending' => 'Ends within 30 days', 'suspended' => 'Suspended', 'expired' => 'Expired']]],
+                'filters' => ['status' => ['label' => 'Status', 'options' => ['registered' => 'No licence yet', 'attached' => 'Added to another key', 'unused' => 'Not used yet', 'active' => 'Active', 'ending' => 'Ends within 30 days', 'suspended' => 'Suspended', 'expired' => 'Expired']]],
                 'columns' => [
                     ['key', 'Key', 'mono'], ['organisation.name', 'Organisation'], ['partner.name', 'Sold by'], ['model', 'Model'],
                     ['months', 'Months', 'count'], ['ends_on', 'Ends', 'date'], ['firewall.hostname', 'Firewall'],
-                    ['status', 'Status', 'pill', 'map' => ['unused' => ['Not used yet', 'blue'], 'active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'bad'], 'expired' => ['Expired', 'nt']]],
+                    ['status', 'Status', 'pill', 'map' => ['registered' => ['No licence yet', 'warn'], 'attached' => ['Added to another key', 'nt'], 'unused' => ['Not used yet', 'blue'], 'active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'bad'], 'expired' => ['Expired', 'nt']]],
                 ],
                 'fields' => [
                     'organisation_id' => ['label' => 'Organisation', 'type' => 'belongs', 'model' => Models\Organisation::class],
                     'partner_id' => ['label' => 'Sold by', 'type' => 'belongs', 'model' => Models\Partner::class],
                     'model' => ['label' => 'Model', 'help' => 'The appliance or edition it is for', 'rules' => 'nullable|max:60'],
-                    'months' => ['label' => 'Length', 'help' => 'Months from first activation', 'type' => 'number', 'rules' => 'required|integer|min:1|max:120', 'default' => 12],
+                    'months' => ['label' => 'Length', 'help' => 'Months from first activation; 0 for a registered key with no licence yet', 'type' => 'number', 'rules' => 'required|integer|min:0|max:120', 'default' => 12],
                     'notes' => $notes,
                 ],
                 'actions' => ['renew', 'suspend'],
@@ -369,7 +369,7 @@ class Resources
     {
         return match ($key) {
             'state' => method_exists($row, 'checkState') ? $row->checkState() : data_get($row, 'state'),
-            'licence_state' => $row->licence_id ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
+            'licence_state' => ! $row->unlicensed() ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
             'earned' => $row instanceof Models\Partner ? \App\Support\PartnerLevels::earned($row)['level'] : null,
             'reach' => implode(' · ', array_filter([$row->position, $row->phone])) ?: null,

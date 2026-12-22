@@ -23,7 +23,7 @@ class ActionController extends Controller
     public function suspend(Request $request, Licence $licence)
     {
         $this->can($request, 'licences', 'E');
-        $licence->status = $licence->status === 'suspended' ? ($licence->firewall ? 'active' : 'unused') : 'suspended';
+        $licence->status = $licence->status === 'suspended' ? \App\Support\Licences::standing($licence) : 'suspended';
         $licence->save();
         Audit::record($licence->status === 'suspended' ? 'Suspended' : 'Activated', 'firewalls.activations', 'Licence '.$licence->key);
 
@@ -164,6 +164,7 @@ class ActionController extends Controller
     {
         $this->can($request, 'licences', 'E');
         $months = (int) $request->validate(['months' => 'required|in:12,24,36'])['months'];
+        abort_if((bool) $licence->attached_to_id, 422, 'Its time was added to another key. Renew that one.');
         \App\Support\Licences::renew($licence, $months);
         Audit::record('Renewed', 'firewalls.activations', 'Licence '.$licence->key.' by '.$months.' months; it '.\App\Support\Licences::endsText($licence));
 

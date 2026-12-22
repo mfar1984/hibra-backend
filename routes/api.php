@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\Route;
 // Firewalls activate with their licence key, without an API key of their own.
 Route::post('v1/activate', [\App\Http\Controllers\Api\ActivationController::class, 'store'])->middleware('throttle:activate');
 
+// A firewall registers itself: details and an e-mail address, then the code sent to it.
+Route::post('v1/register', [\App\Http\Controllers\Api\RegistrationController::class, 'start'])->middleware('throttle:register');
+Route::post('v1/register/confirm', [\App\Http\Controllers\Api\RegistrationController::class, 'confirm'])->middleware('throttle:register-code');
+
 // Firewalls whose admin chose to share send what their own WAF rules look for; the signed
 // licence answer says which firewall speaks.
 Route::post('v1/patterns', [\App\Http\Controllers\Api\PatternController::class, 'store'])->middleware('throttle:patterns');

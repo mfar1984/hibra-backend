@@ -42,7 +42,7 @@ class PartnerLevels
 
     public static function licencesSold(Partner $p): int
     {
-        return Licence::where('partner_id', $p->id)->whereNotNull('starts_on')->where('starts_on', '>=', now()->subYear()->toDateString())->count();
+        return Licence::where('partner_id', $p->id)->whereNull('registered_at')->whereNotNull('starts_on')->where('starts_on', '>=', now()->subYear()->toDateString())->count();
     }
 
     /** @return array{level:string, licences:int, staff:int, support:bool} */

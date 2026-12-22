@@ -13,9 +13,12 @@ use App\Models\Release;
 use App\Models\Setting;
 use App\Support\Audit;
 use App\Support\PartnerLevels;
+use App\Support\Licences;
 use App\Support\Policy;
+use App\Support\Registrations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -82,6 +85,7 @@ class PortalController extends Controller
             'firewalls' => $fw->count(),
             'active' => $this->licences()->where('status', 'active')->count(),
             'unused' => $p ? $this->licences()->where('status', 'unused')->count() : null,
+            'next' => $p ? null : $this->freeKeys()->orderBy('id')->value('key'),
             'ending' => $this->licences()->where('status', 'active')->whereBetween('ends_on', [now()->startOfDay(), now()->addDays(60)])->orderBy('ends_on')->get(),
             'sold' => $p ? PartnerLevels::licencesSold($p) : null,
             'earned' => $p ? PartnerLevels::earned($p) : null,
@@ -131,6 +135,8 @@ class PortalController extends Controller
             'canRenew' => $p && Setting::get('portal.renew', 'on') === 'on',
             'customers' => $p ? Organisation::where('partner_id', $p->id)->orderBy('name')->pluck('name', 'id') : collect(),
             'months' => self::MONTHS,
+            'own' => $p ? collect() : $this->licences()->whereNotNull('registered_at')->where('status', '!=', 'suspended')->orderBy('id')->get(),
+            'keyRoom' => $p ? 0 : $this->keyRoom(),
             'batch' => Policy::int('portal.batch_max', 10),
             'room' => $p ? max(0, Policy::int('portal.unused_max', 20) - $this->licences()->where('status', 'unused')->count()) : 0,
         ]);
@@ -141,6 +147,7 @@ class PortalController extends Controller
     {
         $p = $this->partner();
         abort_unless($p && Setting::get('portal.renew', 'on') === 'on' && $licence->partner_id === $p->id, 404);
+        abort_if((bool) $licence->attached_to_id, 404);
         abort_if($licence->status === 'suspended', 422, 'A suspended licence is renewed by the HibraOS team.');
         $months = (int) $request->validate(['months' => ['required', Rule::in(array_keys(self::MONTHS))]])['months'];
         \App\Support\Licences::renew($licence, $months);
@@ -178,6 +185,50 @@ class PortalController extends Controller
         Audit::record('Made', 'portal.licences', count($made).' licence '.(count($made) === 1 ? 'key' : 'keys').' by partner '.$p->name.': '.implode(', ', $made));
 
         return redirect()->route('portal.licences')->with('made', $made);
+    }
+
+    // A customer's own keys that no firewall uses yet.
+    private function freeKeys()
+    {
+        return Licence::where('organisation_id', $this->me()->organisation_id)->whereNotNull('registered_at')->where('status', '!=', 'suspended')->whereDoesntHave('firewall');
+    }
+
+    private function keyRoom(): int
+    {
+        return Registrations::open() ? max(0, Policy::int('portal.customer_keys', 5) - $this->freeKeys()->count()) : 0;
+    }
+
+    // A customer takes a key for one more firewall. No approval: it starts with no licence.
+    public function newKey()
+    {
+        abort_if($this->me()->kind !== 'customer', 404);
+        if ($this->keyRoom() < 1) {
+            return back()->with('err', 'You hold as many unused keys as you may. Enter one on a firewall first.');
+        }
+        $l = Registrations::newKey($this->me()->organisation_id, 'Made in the portal by '.$this->me()->name);
+        Audit::record('Made', 'portal.licences', 'Key '.$l->key.' by customer '.$this->me()->customer->name);
+
+        return redirect()->route('portal.licences')->with('made', [$l->key]);
+    }
+
+    // A customer adds a licence they bought to one of their own keys.
+    public function addLicence(Request $request)
+    {
+        abort_if($this->me()->kind !== 'customer', 404);
+        $data = $request->validate(['licence' => 'required|string|max:40', 'key' => 'required|integer']);
+
+        return DB::transaction(function () use ($data) {
+            $org = $this->me()->organisation_id;
+            $to = Licence::where('organisation_id', $org)->whereNotNull('registered_at')->lockForUpdate()->findOrFail($data['key']);
+            $from = Licence::where('key', strtoupper(trim($data['licence'])))->where(fn ($q) => $q->whereNull('organisation_id')->orWhere('organisation_id', $org))->lockForUpdate()->first();
+            if (! $from || ! Licences::mayAttach($from, $to)) {
+                return back()->withInput()->withErrors(['licence' => 'This is not a licence that can be added. Check it against the one you were given; a licence is used once.']);
+            }
+            Licences::attach($from, $to);
+            Audit::record('Added', 'portal.licences', 'Licence '.$from->key.' to key '.$to->key.' by customer '.$this->me()->customer->name);
+
+            return redirect()->route('portal.licences')->with('ok', 'Added: '.$to->key.' '.Licences::endsText($to).'. The firewall sees it at its next daily check, or when you press Check now on it.');
+        });
     }
 
     public function kit()

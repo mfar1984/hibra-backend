@@ -14,6 +14,16 @@ class Firewall extends Model
 
     public function licence() { return $this->belongsTo(Licence::class); }
 
+    // On the trial, running or ended: no key, or a registered key with no licence on it.
+    public function scopeOnTrial($q)
+    {
+        return $q->whereNotNull('trial_ends_at')->where(fn ($q) => $q->whereNull('licence_id')
+            ->orWhereHas('licence', fn ($l) => $l->whereNotNull('registered_at')->whereNull('starts_on')->where('months', 0)));
+    }
+
+    // Without a licence, whether or not it has a registered key.
+    public function unlicensed(): bool { return ! $this->licence_id || (bool) $this->licence?->isBare(); }
+
     public function reports() { return $this->hasMany(ThreatReport::class); }
 
     public function patterns() { return $this->hasMany(PatternReport::class); }

@@ -7,6 +7,7 @@ use App\Models\Activation;
 use App\Models\Firewall;
 use App\Models\Licence;
 use App\Models\Setting;
+use App\Support\Licences;
 use App\Support\LicenceSigner;
 use App\Support\PublicNames;
 use Illuminate\Http\Request;
@@ -27,7 +28,30 @@ class ActivationController extends Controller
 {
     public const TRIAL_DAYS = 30;
 
+    // What a firewall says of itself.
+    protected const FACTS = [
+        'uid' => ['required', 'string', 'min:8', 'max:80', 'regex:/^[A-Za-z0-9._:-]+$/'],
+        'hostname' => ['nullable', 'string', 'max:120'],
+        'model' => ['nullable', 'string', 'max:60'],
+        'version' => ['nullable', 'string', 'max:40'],
+        'fingerprint' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
+        'public_name' => ['nullable', 'boolean'],
+        'daily' => ['nullable', 'boolean'],
+    ];
+
     public function store(Request $request)
+    {
+        if ($closed = $this->closed()) {
+            return $closed;
+        }
+        $data = $request->validate(self::FACTS + ['key' => ['nullable', 'string', 'max:40']]);
+        $key = strtoupper(trim((string) ($data['key'] ?? '')));
+
+        return DB::transaction(fn () => $key === '' ? $this->trial($request, $data) : $this->licence($request, $data, $key));
+    }
+
+    // The answer while no firewall can activate, or null.
+    protected function closed()
     {
         if (Setting::get('api.activations', 'on') !== 'on') {
             return response()->json(['result' => 'refused', 'reason' => 'closed', 'message' => 'Activation is closed for now. The firewall keeps working; try again later.'], 503);
@@ -35,26 +59,19 @@ class ActivationController extends Controller
         if (! LicenceSigner::ready()) {
             return response()->json(['result' => 'refused', 'reason' => 'not_ready', 'message' => 'Activation is not ready on the server. The firewall keeps working; try again later.'], 503);
         }
-        $data = $request->validate([
-            'uid' => ['required', 'string', 'min:8', 'max:80', 'regex:/^[A-Za-z0-9._:-]+$/'],
-            'key' => ['nullable', 'string', 'max:40'],
-            'hostname' => ['nullable', 'string', 'max:120'],
-            'model' => ['nullable', 'string', 'max:60'],
-            'version' => ['nullable', 'string', 'max:40'],
-            'fingerprint' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
-            'public_name' => ['nullable', 'boolean'],
-            'daily' => ['nullable', 'boolean'],
-        ]);
-        $key = strtoupper(trim((string) ($data['key'] ?? '')));
 
-        return DB::transaction(fn () => $key === '' ? $this->trial($request, $data) : $this->licence($request, $data, $key));
+        return null;
     }
 
-    private function licence(Request $request, array $data, string $key)
+    protected function licence(Request $request, array $data, string $key)
     {
         $licence = Licence::where('key', $key)->lockForUpdate()->first();
         $refuse = fn (string $reason, string $message, int $code = 403) => $this->refuse($request, $data, $key, $reason, $message, $code);
 
+        // A licence added to a registered key: that key is the one the firewall runs on.
+        if ($licence?->attached_to_id) {
+            $licence = Licence::whereKey($licence->attached_to_id)->lockForUpdate()->first();
+        }
         if (! $licence) {
             return $refuse('unknown_key', 'This licence key is not known. Check it against the one you were given.', 404);
         }
@@ -65,6 +82,16 @@ class ActivationController extends Controller
             $licence->update(['status' => 'expired']);
 
             return $refuse('expired', 'This licence ended on '.$licence->ends_on->toDateString().'. Renew it with your partner.');
+        }
+        // The firewall runs on a key its owner registered, and a bought licence is typed in: the
+        // licence goes on that key.
+        $here = Firewall::where('uid', $data['uid'])->first();
+        $fpHere = $data['fingerprint'] ?? null;
+        $own = $here?->licence_id ? Licence::whereKey($here->licence_id)->lockForUpdate()->first() : null;
+        $added = null;
+        if ($own && (! $here->fingerprint || ($fpHere && hash_equals($here->fingerprint, $fpHere))) && Licences::mayAttach($licence, $own)) {
+            $added = 'Licence '.$licence->key.' added to the registered key';
+            $licence = Licences::attach($licence, $own);
         }
         $holder = Firewall::where('licence_id', $licence->id)->first();
         $moved = null;
@@ -81,7 +108,11 @@ class ActivationController extends Controller
 
         [$firewall, $changed] = $this->firewall($request, $data);
         if ($moved) {
-            $firewall->update(['public_id' => $firewall->public_id ?? $this->takePublicId($moved)]);
+            $firewall->update(['public_id' => $firewall->public_id ?? $this->takePublicId($moved),
+                'trial_ends_at' => $moved->trial_ends_at ?? $firewall->trial_ends_at]);
+        }
+        if ($licence->isBare()) {
+            return $this->registered($request, $data, $licence, $firewall, $changed);
         }
         $first = ! $licence->starts_on;
         $start = $licence->starts_on ?? now()->startOfDay();
@@ -92,9 +123,9 @@ class ActivationController extends Controller
         ]);
         $newHere = $firewall->licence_id !== $licence->id;
         $firewall->update(['licence_id' => $licence->id, 'organisation_id' => $licence->organisation_id ?? $firewall->organisation_id]);
-        if ($first || $newHere || $changed) {
+        if ($first || $newHere || $changed || $added) {
             $why = $first ? 'First activation' : ($newHere ? 'Activated on this firewall' : null);
-            $this->log($request, $data, $key, $firewall, 'activated', implode('. ', array_filter([$why, $changed])));
+            $this->log($request, $data, $key, $firewall, 'activated', implode('. ', array_filter([$why, $added, $changed])));
         }
 
         return response()->json(['result' => 'activated'] + LicenceSigner::sign([
@@ -103,6 +134,23 @@ class ActivationController extends Controller
             'starts_on' => $licence->starts_on->toDateString(), 'ends_on' => $licence->ends_on->toDateString(),
             'issued_at' => now()->toIso8601String(),
         ]) + $this->publicName($request, $data, $firewall));
+    }
+
+    // A registered key with no licence on it: the firewall runs the trial under its key, and
+    // the licence shows here by itself once it is added to the key.
+    private function registered(Request $request, array $data, Licence $licence, Firewall $firewall, ?string $changed)
+    {
+        $newHere = $firewall->licence_id !== $licence->id;
+        $firewall->update(['licence_id' => $licence->id, 'organisation_id' => $licence->organisation_id ?? $firewall->organisation_id,
+            'trial_ends_at' => $firewall->trial_ends_at ?? now()->addDays(self::TRIAL_DAYS)]);
+        if ($newHere || $changed) {
+            $this->log($request, $data, $licence->key, $firewall, $newHere ? 'activated' : 'trial', implode('. ', array_filter([$newHere ? 'Registered key, no licence yet: on trial' : null, $changed])));
+        }
+
+        return response()->json(['result' => 'trial'] + LicenceSigner::sign([
+            'kind' => 'trial', 'key' => $licence->key, 'uid' => $firewall->uid, 'organisation' => $licence->organisation?->name,
+            'ends_on' => $firewall->trial_ends_at->toDateString(), 'issued_at' => now()->toIso8601String(),
+        ]));
     }
 
     // No key: the 30-day trial, once for each firewall. Asking again answers with the same end.

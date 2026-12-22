@@ -15,6 +15,12 @@
 @if ($partner && \App\Support\PartnerLevels::rank($earned['level']) > \App\Support\PartnerLevels::rank($partner->tier))
     <div class="flash ok inset">You have reached what {{ \App\Support\PartnerLevels::NAMES[$earned['level']] }} needs. The partner team will move you up.</div>
 @endif
+@if ($next)
+<section class="portal-sec">
+    <h2>Your key</h2>
+    <p>Enter it on your firewall under System &gt; Licence: <code class="key" id="next-key">{{ $next }}</code> <button type="button" class="ghost sm" data-copy="next-key">Copy</button></p>
+</section>
+@endif
 <section class="portal-sec">
     <h2>Licences ending in the next 60 days</h2>
     <table><tbody>

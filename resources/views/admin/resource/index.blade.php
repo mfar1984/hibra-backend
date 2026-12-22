@@ -34,13 +34,13 @@
         <tr>
             @foreach ($r['columns'] as $c)<td class="{{ ($c[2] ?? '') === 'wrap' ? 'wrap' : '' }}">@include('admin.resource.cell', ['c' => $c, 'row' => $row])</td>@endforeach
             <td class="right"><span class="row-acts">
-                @if (in_array('renew', $acts) && $canEdit && $row->status !== 'suspended')
+                @if (in_array('renew', $acts) && $canEdit && ! in_array($row->status, ['suspended', 'attached'], true))
                     <form method="post" action="{{ route('admin.act.renew', $row) }}" class="inline" data-confirm="Renew {{ $row->key }}? The same key keeps working; its end moves on.">@csrf<select name="months" class="sm"><option value="12">12 months</option><option value="24">24 months</option><option value="36">36 months</option></select><button class="ghost sm">Renew</button></form>
                 @endif
                 @if (in_array('clearcopy', $acts) && $canEdit && $row->copy_suspected_at)
                     <form method="post" action="{{ route('admin.act.clearcopy', $row) }}" data-confirm="Take the hardware {{ $row->hostname ?? $row->uid }} reports now as its own? Do this only when its board or network ports were changed on purpose.">@csrf<button class="ghost sm">Hardware changed</button></form>
                 @endif
-                @if (in_array('suspend', $acts) && $canEdit)
+                @if (in_array('suspend', $acts) && $canEdit && $row->status !== 'attached')
                     <form method="post" action="{{ route('admin.act.suspend', $row) }}" data-confirm="{{ $row->status === 'suspended' ? 'Lift the suspension of' : 'Suspend' }} {{ $row->key }}?">@csrf<button class="ghost sm {{ $row->status === 'suspended' ? '' : 'danger' }}">{{ $row->status === 'suspended' ? 'Lift' : 'Suspend' }}</button></form>
                 @endif
                 @if (in_array('extend', $acts) && $canEdit)

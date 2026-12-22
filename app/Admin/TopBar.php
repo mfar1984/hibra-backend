@@ -91,6 +91,6 @@ class TopBar
 
     private static function trialsEnding()
     {
-        return Firewall::whereNull('licence_id')->whereBetween('trial_ends_at', [now(), now()->addDays(7)]);
+        return Firewall::onTrial()->whereBetween('trial_ends_at', [now(), now()->addDays(7)]);
     }
 }

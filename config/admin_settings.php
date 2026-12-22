@@ -64,6 +64,8 @@ return [
         'portal' => ['title' => 'Portal', 'fields' => [
             '#portal' => ['heading' => 'Partner and customer portal', 'help' => 'Where partners and customers sign in, on the portal address itself.'],
             'portal.open' => ['label' => 'Sign-in', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Open to partner and customer accounts', 'off' => 'Closed']],
+            'portal.register' => ['label' => 'Registration', 'help' => 'Customers make their own account and key, in the portal or from the firewall; a code sent by e-mail proves the address', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Open, no approval needed', 'off' => 'Closed, the team adds customers']],
+            'portal.customer_keys' => ['label' => 'Unused keys a customer may hold', 'help' => 'Registered keys not entered on a firewall yet', 'type' => 'number', 'min' => 1, 'max' => 100, 'default' => '5'],
             '#keys' => ['heading' => 'Licence keys made by partners'],
             'portal.make_keys' => ['label' => 'Partners make keys', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Yes, in the portal', 'off' => 'No, the team makes them']],
             'portal.renew' => ['label' => 'Partners renew licences', 'help' => 'Of their own customers; the same key keeps working', 'type' => 'select', 'default' => 'on', 'options' => ['on' => 'Yes, in the portal', 'off' => 'No, the team renews them']],

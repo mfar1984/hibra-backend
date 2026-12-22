@@ -101,6 +101,16 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
     Route::get('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'setup'])->name('code.setup');
     Route::post('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'confirm'])->middleware('throttle:20,1');
 
+    // Registering and setting a password, each with a code sent by e-mail.
+    Route::controller(\App\Http\Controllers\Portal\RegisterController::class)->group(function () {
+        Route::get('register', 'show')->name('register');
+        Route::post('register', 'start')->middleware('throttle:register');
+        Route::get('password', 'passwordShow')->name('password');
+        Route::post('password', 'passwordStart')->middleware('throttle:register');
+        Route::get('confirm', 'code')->name('confirm');
+        Route::post('confirm', 'confirm')->middleware('throttle:register-code');
+    });
+
     Route::middleware('portal')->controller(\App\Http\Controllers\Portal\PortalController::class)->group(function () {
         Route::post('sign-out', [\App\Http\Controllers\Portal\AuthController::class, 'logout'])->name('logout');
         Route::get('/', 'overview')->name('overview');
@@ -109,6 +119,8 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
         Route::get('firewalls', 'firewallsPage')->name('firewalls');
         Route::get('licences', 'licencesPage')->name('licences');
         Route::post('licences', 'makeKeys')->middleware('throttle:10,1');
+        Route::post('licences/new-key', 'newKey')->middleware('throttle:10,1')->name('licences.new');
+        Route::post('licences/add', 'addLicence')->middleware('throttle:10,1')->name('licences.add');
         Route::post('licences/{licence}/renew', 'renew')->name('licences.renew')->middleware('throttle:20,1');
         Route::get('kit', 'kit')->name('kit');
         Route::get('kit/{asset}', 'kitDownload')->name('kit.download');

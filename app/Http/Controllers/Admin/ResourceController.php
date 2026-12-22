@@ -37,8 +37,8 @@ class ResourceController extends Controller
                 match ($v) {
                     'online' => $q->where('last_seen_at', '>=', now()->subMinutes(15)),
                     'offline' => $q->where(fn ($w) => $w->whereNull('last_seen_at')->orWhere('last_seen_at', '<', now()->subMinutes(15))),
-                    'trial' => $q->whereNull('licence_id')->where('trial_ends_at', '>', now()),
-                    'licensed' => $q->whereNotNull('licence_id'),
+                    'trial' => $q->onTrial()->where('trial_ends_at', '>', now()),
+                    'licensed' => $q->whereHas('licence', fn ($l) => $l->where(fn ($l) => $l->whereNull('registered_at')->orWhereNotNull('starts_on')->orWhere('months', '>', 0))),
                     'quiet' => $q->whereNull('private_since')->whereBetween('last_seen_at', [now()->subDays(30), now()->subDays(7)]),
                     'gone' => $q->whereNull('private_since')->where('last_seen_at', '<', now()->subDays(30)),
                     'private' => $q->whereNotNull('private_since'),
@@ -150,7 +150,7 @@ class ResourceController extends Controller
         $q = $r['model']::query()->with($r['with'])->withCount($r['counts']);
 
         return match ($r['scope'] ?? null) {
-            'trials' => $q->whereNull('licence_id')->whereNotNull('trial_ends_at'),
+            'trials' => $q->onTrial(),
             'sharing' => $q->where('sharing', true),
             default => $q,
         };
