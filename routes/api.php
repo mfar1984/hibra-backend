@@ -52,6 +52,8 @@ Route::prefix('v1')->middleware('api.key')->group(function () {
                 'benefits' => array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $r['benefits'])))),
             ])->values()]);
     });
+    // The threat map on hibra.org: attacks that firewalls whose admin agreed reported.
+    Route::get('threat-map', [\App\Http\Controllers\Api\ThreatController::class, 'map']);
     // The Partner Locator on hibra.org: active partners the admin listed (Partners > In locator).
     Route::get('partners', function () {
         $order = array_flip(array_reverse(\App\Support\PartnerLevels::ORDER));

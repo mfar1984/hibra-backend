@@ -74,4 +74,27 @@ class ThreatApiTest extends TestCase
         $this->postJson('/api/v1/threats', $who + ['stop' => true])->assertOk();
         $this->assertFalse((bool) $fw->fresh()->sharing);
     }
+
+    public function test_the_website_reads_the_map_without_a_firewall_or_a_whole_address(): void
+    {
+        $this->travelTo('2026-12-22 03:00:00');
+        $r = $this->postJson('/api/v1/activate', ['uid' => 'fw-threat-0002', 'hostname' => 'gw-secret'])->assertOk()->json();
+        $who = ['uid' => 'fw-threat-0002', 'licence' => $r['licence'], 'signature' => $r['signature']];
+        $this->postJson('/api/v1/threats', $who + ['reports' => [
+            ['kind' => 'scan', 'source' => '8.8.4.4', 'country' => 'US', 'port' => 22, 'hits' => 40, 'last' => '2026-12-22T02:00:00Z'],
+            ['kind' => 'bruteforce', 'source' => '1.1.1.1', 'country' => 'AU', 'port' => 443, 'hits' => 5, 'last' => '2026-12-22T01:00:00Z'],
+            ['kind' => 'scan', 'source' => '9.9.9.9', 'country' => 'US', 'hits' => 2, 'last' => '2026-12-01T01:00:00Z'],
+        ]])->assertOk();
+
+        $this->getJson('/api/v1/threat-map')->assertStatus(401);
+        [, $plain] = \App\Models\ApiKey::issue('site', null);
+        $res = $this->getJson('/api/v1/threat-map', ['Authorization' => 'Bearer '.$plain])->assertOk();
+        $res->assertJsonPath('map.hits', 45)->assertJsonPath('map.sources', 2)->assertJsonPath('map.firewalls', 1)
+            ->assertJsonPath('map.countries.0', ['key' => 'US', 'hits' => 40, 'sources' => 1])
+            ->assertJsonPath('map.ports.0.key', '22')
+            ->assertJsonPath('map.recent.0.source', '8.8.x.x');
+        $this->assertStringNotContainsString('8.8.4.4', $res->getContent());
+        $this->assertStringNotContainsString('fw-threat', $res->getContent());
+        $this->assertStringNotContainsString('gw-secret', $res->getContent());
+    }
 }

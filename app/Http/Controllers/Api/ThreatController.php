@@ -83,4 +83,39 @@ class ThreatController extends Controller
 
         return response()->json(['result' => 'received', 'count' => $count]);
     }
+
+    // GET /api/v1/threat-map: what hibra.org's threat map shows, from the last seven days.
+    // Nothing in it says which firewall met an attack, and an attacker's address is given
+    // only in part.
+    public function map()
+    {
+        $rows = ThreatReport::where('last_seen', '>=', now()->subDays(7))->get(['firewall_id', 'kind', 'source_ip', 'country', 'port', 'hits', 'last_seen']);
+        $top = fn ($by, int $n) => $rows->groupBy($by)->map(fn ($g, $k) => ['key' => (string) $k, 'hits' => (int) $g->sum('hits'), 'sources' => $g->unique('source_ip')->count()])
+            ->sortByDesc('hits')->take($n)->values();
+        $day = $rows->where('last_seen', '>=', now()->subDay());
+
+        return response()->json(['map' => [
+            'days' => 7,
+            'hits' => (int) $rows->sum('hits'),
+            'hits_today' => (int) $day->sum('hits'),
+            'sources' => $rows->unique('source_ip')->count(),
+            'firewalls' => $rows->unique('firewall_id')->count(),
+            'countries' => $top(fn ($r) => $r->country ?: '??', 60),
+            'kinds' => $top('kind', 5),
+            'ports' => $top(fn ($r) => $r->port ?: 0, 11)->reject(fn ($p) => $p['key'] === '0')->take(10)->values(),
+            'recent' => $rows->sortByDesc('last_seen')->take(40)->values()->map(fn ($r) => [
+                'at' => $r->last_seen->toIso8601String(), 'country' => $r->country, 'kind' => $r->kind, 'port' => $r->port, 'hits' => $r->hits, 'source' => self::part($r->source_ip),
+            ]),
+        ]]);
+    }
+
+    // An address with its last half left out.
+    public static function part(string $ip): string
+    {
+        if (str_contains($ip, ':')) {
+            return implode(':', array_slice(explode(':', $ip), 0, 2)).'::';
+        }
+
+        return implode('.', array_slice(explode('.', $ip), 0, 2)).'.x.x';
+    }
 }
