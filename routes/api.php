@@ -22,6 +22,10 @@ Route::middleware('throttle:links')->prefix('v1/links')->group(function () {
     Route::post('answer', [\App\Http\Controllers\Api\SiteLinkController::class, 'answer']);
     Route::post('state', [\App\Http\Controllers\Api\SiteLinkController::class, 'state']);
     Route::post('forget', [\App\Http\Controllers\Api\SiteLinkController::class, 'forget']);
+    // Site meshes: every firewall of a mesh leaves one sealed card and reads the others'.
+    Route::post('mesh/card', [\App\Http\Controllers\Api\MeshController::class, 'card']);
+    Route::post('mesh/cards', [\App\Http\Controllers\Api\MeshController::class, 'cardsOf']);
+    Route::post('mesh/leave', [\App\Http\Controllers\Api\MeshController::class, 'leave']);
 });
 
 // The logos in the Partner Locator, loaded by visitors' browsers: only of listed partners.

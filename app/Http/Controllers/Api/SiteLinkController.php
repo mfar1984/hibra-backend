@@ -16,13 +16,13 @@ use Illuminate\Http\Request;
 // The packages are sealed with a key only the two firewalls have.
 class SiteLinkController extends Controller
 {
-    private function refuse(string $reason, string $message, int $code = 403)
+    protected function refuse(string $reason, string $message, int $code = 403)
     {
         return response()->json(['result' => 'refused', 'reason' => $reason, 'message' => $message], $code);
     }
 
     // The firewall that speaks, or the answer that refuses it.
-    private function speaker(Request $request): Firewall|\Illuminate\Http\JsonResponse
+    protected function speaker(Request $request): Firewall|\Illuminate\Http\JsonResponse
     {
         if (Setting::get('api.links', 'on') !== 'on') {
             return $this->refuse('closed', 'HibraOS joins no sites for now.', 503);
@@ -48,9 +48,9 @@ class SiteLinkController extends Controller
         return $firewall;
     }
 
-    private const ID = ['required', 'string', 'regex:/^[0-9a-f]{64}$/'];
+    protected const ID = ['required', 'string', 'regex:/^[0-9a-f]{64}$/'];
 
-    private const PACKAGE = ['required', 'string', 'max:'.SiteLink::MAX_PACKAGE, 'regex:/^[A-Za-z0-9+\/=]+$/'];
+    protected const PACKAGE = ['required', 'string', 'max:'.SiteLink::MAX_PACKAGE, 'regex:/^[A-Za-z0-9+\/=]+$/'];
 
     public function store(Request $request)
     {
