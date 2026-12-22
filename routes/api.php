@@ -14,6 +14,16 @@ Route::post('v1/register/confirm', [\App\Http\Controllers\Api\RegistrationContro
 // licence answer says which firewall speaks.
 Route::post('v1/patterns', [\App\Http\Controllers\Api\PatternController::class, 'store'])->middleware('throttle:patterns');
 
+// Site links: a firewall leaves a sealed package for another site of the same account to join
+// its VPN with; the key is in the code the admin carries, never here.
+Route::middleware('throttle:links')->prefix('v1/links')->group(function () {
+    Route::post('/', [\App\Http\Controllers\Api\SiteLinkController::class, 'store']);
+    Route::post('take', [\App\Http\Controllers\Api\SiteLinkController::class, 'take']);
+    Route::post('answer', [\App\Http\Controllers\Api\SiteLinkController::class, 'answer']);
+    Route::post('state', [\App\Http\Controllers\Api\SiteLinkController::class, 'state']);
+    Route::post('forget', [\App\Http\Controllers\Api\SiteLinkController::class, 'forget']);
+});
+
 // The logos in the Partner Locator, loaded by visitors' browsers: only of listed partners.
 Route::get('v1/partners/{partner}/logo', function (\App\Models\Partner $partner) {
     abort_unless($partner->status === 'active' && $partner->listed, 404);
