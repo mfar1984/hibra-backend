@@ -14,6 +14,9 @@ Route::post('v1/register/confirm', [\App\Http\Controllers\Api\RegistrationContro
 // licence answer says which firewall speaks.
 Route::post('v1/patterns', [\App\Http\Controllers\Api\PatternController::class, 'store'])->middleware('throttle:patterns');
 
+// Firewalls whose admin agreed to share report the attacks they met from the internet.
+Route::post('v1/threats', [\App\Http\Controllers\Api\ThreatController::class, 'store'])->middleware('throttle:threats');
+
 // Site links: a firewall leaves a sealed package for another site of the same account to join
 // its VPN with; the key is in the code the admin carries, never here.
 Route::middleware('throttle:links')->prefix('v1/links')->group(function () {

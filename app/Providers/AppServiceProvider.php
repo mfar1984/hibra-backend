@@ -21,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Cache\RateLimiting\Limit::perHour(200)->by('act-h|'.$r->ip()),
         ]);
         // Firewalls sending patterns: a firewall sends a few times a day at most.
+        \Illuminate\Support\Facades\RateLimiter::for('threats', fn (\Illuminate\Http\Request $r) => [
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(12)->by('thr-m|'.$r->ip()),
+            \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('thr-h|'.$r->ip()),
+        ]);
         \Illuminate\Support\Facades\RateLimiter::for('patterns', fn (\Illuminate\Http\Request $r) => [
             \Illuminate\Cache\RateLimiting\Limit::perMinute(12)->by('pat-m|'.$r->ip()),
             \Illuminate\Cache\RateLimiting\Limit::perHour(120)->by('pat-h|'.$r->ip()),
