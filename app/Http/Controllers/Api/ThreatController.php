@@ -12,8 +12,8 @@ use Illuminate\Validation\Rule;
 
 // POST /api/v1/threats: a firewall whose admin agreed to (System > Licence > Privacy there)
 // reports the attacks it met from the internet: the attacker's address and country, the kind
-// of attack, the port it went for and how often. Nothing of the customer's own network is
-// taken: no device, no address of theirs, no name. The firewall proves who it is with the
+// of attack, the port it went for and how often, and the country the firewall itself is in.
+// Nothing else of the customer is taken: no device, no address of theirs, no name. The firewall proves who it is with the
 // licence answer this portal signed for it. "stop" says the admin turned sharing off.
 class ThreatController extends Controller
 {
@@ -63,6 +63,11 @@ class ThreatController extends Controller
             $firewall->forceFill(['sharing' => true, 'sharing_since' => now()])->save();
         }
 
+        // The country this firewall reports from (Cloudflare tells it): the map draws a line to
+        // it. Only the country is kept, and the admin was told so before agreeing.
+        $to = strtoupper((string) $request->header('CF-IPCountry'));
+        $to = preg_match('/^[A-Z]{2}$/', $to) && ! in_array($to, ['XX', 'T1'], true) ? $to : null;
+
         $count = 0;
         foreach ($data['reports'] ?? [] as $r) {
             // Only an address of the internet is an attacker worth a place on the map: one
@@ -75,6 +80,7 @@ class ThreatController extends Controller
             $row = ThreatReport::firstOrNew(['firewall_id' => $firewall->id, 'source_ip' => strtolower($r['source']), 'kind' => $r['kind'], 'port' => ($r['port'] ?? 0) ?: null]);
             $row->hits = min(4000000000, ($row->exists ? $row->hits : 0) + $r['hits']);
             $row->country = strtoupper($r['country'] ?? '') ?: $row->country;
+            $row->target_country = $to ?: $row->target_country;
             $row->first_seen = $row->first_seen ? min($row->first_seen, $first) : $first;
             $row->last_seen = $row->last_seen ? max($row->last_seen, $last) : $last;
             $row->save();
@@ -89,7 +95,7 @@ class ThreatController extends Controller
     // only in part.
     public function map()
     {
-        $rows = ThreatReport::where('last_seen', '>=', now()->subDays(7))->get(['firewall_id', 'kind', 'source_ip', 'country', 'port', 'hits', 'last_seen']);
+        $rows = ThreatReport::where('last_seen', '>=', now()->subDays(7))->get(['firewall_id', 'kind', 'source_ip', 'country', 'target_country', 'port', 'hits', 'last_seen']);
         $top = fn ($by, int $n) => $rows->groupBy($by)->map(fn ($g, $k) => ['key' => (string) $k, 'hits' => (int) $g->sum('hits'), 'sources' => $g->unique('source_ip')->count()])
             ->sortByDesc('hits')->take($n)->values();
         $day = $rows->where('last_seen', '>=', now()->subDay());
@@ -101,6 +107,10 @@ class ThreatController extends Controller
             'sources' => $rows->unique('source_ip')->count(),
             'firewalls' => $rows->unique('firewall_id')->count(),
             'countries' => $top(fn ($r) => $r->country ?: '??', 60),
+            // Where the firewalls that met them are, by country, and from where to where.
+            'targets' => $top(fn ($r) => $r->target_country ?: '??', 60)->reject(fn ($t) => $t['key'] === '??')->values(),
+            'flows' => $rows->groupBy(fn ($r) => ($r->country ?: '??').'>'.($r->target_country ?: '??'))
+                ->map(fn ($g, $k) => ['from' => explode('>', $k)[0], 'to' => explode('>', $k)[1], 'hits' => (int) $g->sum('hits')])->sortByDesc('hits')->take(60)->values(),
             'kinds' => $top('kind', 5),
             'ports' => $top(fn ($r) => $r->port ?: 0, 11)->reject(fn ($p) => $p['key'] === '0')->take(10)->values(),
             'recent' => $rows->sortByDesc('last_seen')->take(40)->values()->map(fn ($r) => [

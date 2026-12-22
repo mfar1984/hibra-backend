@@ -84,7 +84,7 @@ class ThreatApiTest extends TestCase
             ['kind' => 'scan', 'source' => '8.8.4.4', 'country' => 'US', 'port' => 22, 'hits' => 40, 'last' => '2026-12-22T02:00:00Z'],
             ['kind' => 'bruteforce', 'source' => '1.1.1.1', 'country' => 'AU', 'port' => 443, 'hits' => 5, 'last' => '2026-12-22T01:00:00Z'],
             ['kind' => 'scan', 'source' => '9.9.9.9', 'country' => 'US', 'hits' => 2, 'last' => '2026-12-01T01:00:00Z'],
-        ]])->assertOk();
+        ]], ['CF-IPCountry' => 'MY'])->assertOk();
 
         $this->getJson('/api/v1/threat-map')->assertStatus(401);
         [, $plain] = \App\Models\ApiKey::issue('site', null);
@@ -92,6 +92,8 @@ class ThreatApiTest extends TestCase
         $res->assertJsonPath('map.hits', 45)->assertJsonPath('map.sources', 2)->assertJsonPath('map.firewalls', 1)
             ->assertJsonPath('map.countries.0', ['key' => 'US', 'hits' => 40, 'sources' => 1])
             ->assertJsonPath('map.ports.0.key', '22')
+            ->assertJsonPath('map.targets.0', ['key' => 'MY', 'hits' => 45, 'sources' => 2])
+            ->assertJsonPath('map.flows.0', ['from' => 'US', 'to' => 'MY', 'hits' => 40])
             ->assertJsonPath('map.recent.0.source', '8.8.x.x');
         $this->assertStringNotContainsString('8.8.4.4', $res->getContent());
         $this->assertStringNotContainsString('fw-threat', $res->getContent());
