@@ -8,6 +8,7 @@ Route::post('v1/activate', [\App\Http\Controllers\Api\ActivationController::clas
 
 // A firewall registers itself: details and an e-mail address, then the code sent to it.
 Route::post('v1/register', [\App\Http\Controllers\Api\RegistrationController::class, 'start'])->middleware('throttle:register');
+Route::post('v1/register/now', [\App\Http\Controllers\Api\RegistrationController::class, 'now'])->middleware('throttle:register');
 Route::post('v1/register/confirm', [\App\Http\Controllers\Api\RegistrationController::class, 'confirm'])->middleware('throttle:register-code');
 
 // Firewalls whose admin chose to share send what their own WAF rules look for; the signed

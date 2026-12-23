@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Models\Firewall;
-use App\Models\Licence;
 use App\Support\Registrations;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -13,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 //
 //	POST /api/v1/register          who runs it and an e-mail address; a code goes to the address
 //	POST /api/v1/register/confirm  the code; the answer is the signed one of /activate
+//	POST /api/v1/register/now      an e-mail address: the firewall runs its trial at once, and a
+//	                               letter asks the owner to confirm the address
 //
 // The first time, the address gets a customer account and the firewall a key kept under it.
 // An address with an account gets the firewall added to that account; that is why the code
@@ -38,6 +38,25 @@ class RegistrationController extends ActivationController
         return response()->json(['result' => 'code_sent', 'token' => $token, 'minutes' => Registrations::MINUTES]);
     }
 
+    public function now(Request $request)
+    {
+        if ($closed = $this->closed()) {
+            return $closed;
+        }
+        if (! Registrations::open()) {
+            return $this->say('closed', 'Registration is closed for now. Ask your HibraOS partner for a key.', 503);
+        }
+        $data = $request->validate(self::FACTS + [
+            'email' => ['required', 'email', 'max:200'],
+            'organisation' => ['required', 'string', 'max:200'],
+        ]);
+        $answer = DB::transaction(fn () => $this->trial($request, $data));
+        $sent = Registrations::letter($data['email'], $data['organisation'], $data['uid'], $data['hostname'] ?? null);
+        $answer->setData((array) $answer->getData(true) + ['letter' => $sent]);
+
+        return $answer;
+    }
+
     public function confirm(Request $request)
     {
         if ($closed = $this->notNow()) {
@@ -54,7 +73,7 @@ class RegistrationController extends ActivationController
             if (! $user) {
                 throw new HttpResponseException($this->say('address', 'This e-mail address cannot be used to register. Use another one.', 409));
             }
-            $licence = $this->keyFor($data, $user->organisation_id);
+            $licence = Registrations::keyFor($data['uid'], $data['fingerprint'] ?? null, $user->organisation_id);
             if (! $licence) {
                 // Thrown, so an account just made is taken back.
                 throw new HttpResponseException($this->say('registered', 'This firewall is registered to another account. Ask HibraOS support to move it.', 409));
@@ -71,28 +90,6 @@ class RegistrationController extends ActivationController
         }
 
         return $answer;
-    }
-
-    // The key the firewall runs on under this organisation: the one it has, the one the same
-    // machine had before a fresh install, or a new one. Null when it is another organisation's.
-    private function keyFor(array $data, int $org): ?Licence
-    {
-        $here = Firewall::with('licence')->where('uid', $data['uid'])->first();
-        if ($l = $here?->licence) {
-            if ($l->organisation_id === null) {
-                $l->update(['organisation_id' => $org]); // a key given out with no name on it yet
-            }
-
-            return $l->organisation_id === $org ? $l : null;
-        }
-        if ($fp = $data['fingerprint'] ?? null) {
-            $before = Firewall::with('licence')->where('fingerprint', $fp)->whereHas('licence', fn ($q) => $q->where('organisation_id', $org))->latest('last_seen_at')->first();
-            if ($before) {
-                return $before->licence;
-            }
-        }
-
-        return Registrations::newKey($org, 'Registered from a firewall');
     }
 
     private function notNow()

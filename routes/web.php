@@ -103,6 +103,15 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
     Route::get('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'setup'])->name('code.setup');
     Route::post('code/set-up', [\App\Http\Controllers\Portal\AuthController::class, 'confirm'])->middleware('throttle:20,1');
 
+    // A firewall registered by phone: its screen shows a QR code of this address. And the link
+    // in the letter that confirms an owner's address.
+    Route::controller(\App\Http\Controllers\Portal\FirewallController::class)->group(function () {
+        Route::get('r/{id}/{word}', 'show')->where(['id' => '[a-f0-9]{24}', 'word' => '[A-Z2-7]{16}'])->middleware('throttle:60,1')->name('phone');
+        Route::post('r/{id}/{word}', 'register')->where(['id' => '[a-f0-9]{24}', 'word' => '[A-Z2-7]{16}'])->middleware('throttle:register');
+        Route::get('confirm-firewall/{token}', 'letter')->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:60,1')->name('letter');
+        Route::post('confirm-firewall/{token}', 'confirm')->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:20,1');
+    });
+
     // Registering and setting a password, each with a code sent by e-mail.
     Route::controller(\App\Http\Controllers\Portal\RegisterController::class)->group(function () {
         Route::get('register', 'show')->name('register');

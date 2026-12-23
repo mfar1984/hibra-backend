@@ -18,11 +18,15 @@ use Illuminate\Support\Str;
 //	portal    a customer makes an account at portal.hibra.org
 //	firewall  a firewall registers itself (System > Licence, or the setup wizard)
 //	password  a partner or customer sets a new password
+//	letter    a firewall registered with an e-mail address alone, or by phone: it runs its trial at
+//	          once, and a letter with a link asks the owner to confirm the address
 class Registrations
 {
     public const MINUTES = 15;
 
     public const TRIES = 5;
+
+    public const LETTER_DAYS = 14;
 
     public static function open(): bool
     {
@@ -39,7 +43,7 @@ class Registrations
     public static function start(string $purpose, string $email, array $data = [], ?string $uid = null): ?string
     {
         $email = mb_strtolower(trim($email));
-        Registration::where('created_at', '<', now()->subDay())->delete();
+        self::tidy();
         $user = User::where('email', $email)->first();
         $customer = $user && self::isCustomer($user);
         $fits = match ($purpose) {
@@ -68,6 +72,76 @@ class Registrations
         }
 
         return $token;
+    }
+
+    private static function tidy(): void
+    {
+        Registration::where('expires_at', '<', now()->subDay())->delete();
+    }
+
+    /** Sends the letter that confirms a firewall's owner. False when it could not be sent. */
+    public static function letter(string $email, string $organisation, string $uid, ?string $hostname = null): bool
+    {
+        if (! self::mailReady()) {
+            return false;
+        }
+        $email = mb_strtolower(trim($email));
+        self::tidy();
+        $user = User::where('email', $email)->first();
+        $customer = $user && self::isCustomer($user);
+        $fits = ! $user || $customer;
+        $token = Str::random(48);
+        // One letter waits for each firewall: the newest.
+        Registration::where('purpose', 'letter')->where('uid', $uid)->whereNull('used_at')->delete();
+        $row = $fits ? Registration::create(['purpose' => 'letter', 'email' => $email, 'token_hash' => hash('sha256', $token), 'uid' => $uid,
+            'data' => ['name' => $organisation, 'organisation' => $organisation], 'ip' => request()?->ip(), 'expires_at' => now()->addDays(self::LETTER_DAYS)]) : null;
+        [$subject, $text] = $fits
+            ? ['Confirm your HibraOS firewall', 'The firewall '.($hostname ?: $uid)." was registered with this e-mail address. It works already.\n\nOpen this to confirm that the address is yours, and the firewall is kept in your account:\n\n    ".self::portalUrl().'/confirm-firewall/'.$token."\n\nThe link works for ".self::LETTER_DAYS.' days. If this was not you, do nothing: the firewall is then in no account.']
+            : self::otherMail('firewall', false);
+        try {
+            self::send($email, $subject, $text);
+        } catch (\Throwable $e) {
+            report($e);
+            $row?->delete();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** The letter a link belongs to while it can be used, or null. */
+    public static function letterOf(string $token): ?Registration
+    {
+        return Registration::where('token_hash', hash('sha256', $token))->where('purpose', 'letter')->whereNull('used_at')->where('expires_at', '>', now())->first();
+    }
+
+    /** Uses a letter up: true for the one who was first. */
+    public static function useLetter(Registration $row): bool
+    {
+        return (bool) Registration::whereKey($row->id)->whereNull('used_at')->update(['used_at' => now(), 'data' => null]);
+    }
+
+    /** The key a firewall runs on in an organisation: the one it has, the one the same machine had
+     * before a fresh install, or a new one. Null when it is another organisation's. */
+    public static function keyFor(string $uid, ?string $fingerprint, int $org): ?Licence
+    {
+        $here = \App\Models\Firewall::with('licence')->where('uid', $uid)->first();
+        if ($l = $here?->licence) {
+            if ($l->organisation_id === null) {
+                $l->update(['organisation_id' => $org]); // a key given out with no name on it yet
+            }
+
+            return $l->organisation_id === $org ? $l : null;
+        }
+        if ($fingerprint) {
+            $before = \App\Models\Firewall::with('licence')->where('fingerprint', $fingerprint)->whereHas('licence', fn ($q) => $q->where('organisation_id', $org))->latest('last_seen_at')->first();
+            if ($before) {
+                return $before->licence;
+            }
+        }
+
+        return self::newKey($org, 'Registered from a firewall');
     }
 
     /** The registration the code belongs to, used up; null when the code is wrong, old or tried too often. */

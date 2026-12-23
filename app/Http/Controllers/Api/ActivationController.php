@@ -158,9 +158,15 @@ class ActivationController extends Controller
     }
 
     // No key: the 30-day trial, once for each firewall. Asking again answers with the same end.
-    private function trial(Request $request, array $data)
+    protected function trial(Request $request, array $data)
     {
         [$firewall, $changed] = $this->firewall($request, $data);
+        // Its owner confirmed the letter, or HibraOS gave it a key: it is told so by itself. Only
+        // the machine that was known before is, since a key is in the answer.
+        $fp = $data['fingerprint'] ?? null;
+        if ($firewall->licence && $firewall->licence->status !== 'suspended' && $fp && $firewall->fingerprint && hash_equals($firewall->fingerprint, $fp)) {
+            return $this->licence($request, $data, $firewall->licence->key);
+        }
         $new = ! $firewall->trial_ends_at;
         if ($new) {
             $firewall->update(['trial_ends_at' => now()->addDays(self::TRIAL_DAYS)]);
