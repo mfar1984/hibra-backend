@@ -18,6 +18,7 @@
         $isPartner ? ['portal.customers', 'Customers', 'building'] : null,
         ['portal.firewalls', 'Firewalls', 'shield'],
         ['portal.licences', 'Licences', 'key'],
+        ['portal.plugins', 'Plugins', 'plug'],
         $isPartner ? ['portal.kit', 'Marketing Kit', 'book'] : null,
         ['portal.downloads', 'Downloads', 'disc'],
         ['portal.account', 'My account', 'user'],

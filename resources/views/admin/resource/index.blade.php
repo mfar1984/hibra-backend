@@ -47,6 +47,10 @@
                     <form method="post" action="{{ route('admin.act.extend', $row) }}" class="inline">@csrf<select name="days" class="sm"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option></select><button class="ghost sm">Extend</button></form>
                     @if ($row->trial_ends_at?->isFuture())<form method="post" action="{{ route('admin.act.end', $row) }}" data-confirm="End the trial of {{ $row->hostname ?? $row->uid }} now?">@csrf<button class="ghost sm danger">End</button></form>@endif
                 @endif
+                @if (in_array('plugin', $acts) && $canEdit)
+                    <form method="post" action="{{ route('admin.act.plugin.give', $row) }}" class="inline" data-confirm="Turn {{ $row->plugin->name }} on for longer without taking coins?">@csrf<select name="months" class="sm"><option value="1">1 month</option><option value="12" selected>12 months</option><option value="24">24 months</option><option value="36">36 months</option></select><button class="ghost sm">Turn on</button></form>
+                    @if (! $row->ended())<form method="post" action="{{ route('admin.act.plugin.end', $row) }}" data-confirm="End {{ $row->plugin->name }} on {{ $row->firewall->hostname ?? $row->firewall->uid }} now?">@csrf<button class="ghost sm danger">End</button></form>@endif
+                @endif
                 @if (in_array('sync', $acts) && $canEdit)
                     <form method="post" action="{{ route('admin.act.sync', $row) }}" @if ($row->message) title="{{ $row->message }}" @endif>@csrf<button class="ghost sm">Send to Cloudflare</button></form>
                 @endif
@@ -65,7 +69,7 @@
                 @if (in_array('download', $acts) && $row->file_path)
                     <a class="ghost sm" href="{{ route('admin.act.download', $row) }}">Download</a>
                 @endif
-                @if (! $r['readonly'] && $canEdit)<a class="ghost sm" href="{{ route('admin.r.edit', [$r['slug'], $row->id]) }}">Edit</a>@endif
+                @if (! $r['readonly'] && ! $r['addonly'] && $canEdit)<a class="ghost sm" href="{{ route('admin.r.edit', [$r['slug'], $row->id]) }}">Edit</a>@endif
             </span></td>
         </tr>
     @empty

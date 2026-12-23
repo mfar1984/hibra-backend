@@ -118,6 +118,55 @@ class Resources
                 'actions' => ['sync'],
             ],
 
+            // Plugins
+            'plugins' => [
+                'model' => Models\Plugin::class, 'area' => 'plugins.plugins', 'group' => 'Plugins',
+                'title' => 'Plugins', 'single' => 'plugin',
+                'intro' => 'Plugins firewalls run on a subscription, and what each costs a partner in coins. Customers see no price.',
+                'counts' => ['subscriptions'], 'order' => ['name', 'asc'], 'search' => ['name', 'slug'],
+                'columns' => [
+                    ['name', 'Plugin', 'strong', 'sub' => 'about'], ['slug', 'ID', 'mono'], ['coins', 'Coins a year'],
+                    ['subscriptions_count', 'Firewalls', 'count'], ['offered', 'Offered', 'pill', 'map' => $yes],
+                ],
+                'fields' => [
+                    'name' => ['label' => 'Name', 'rules' => 'required|max:80'],
+                    'slug' => ['label' => 'ID', 'help' => 'The name the firewall knows it by; do not change it once firewalls have it', 'type' => 'mono', 'rules' => ['required', 'max:40', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:plugins,slug,{id}']],
+                    'about' => ['label' => 'In one line', 'rules' => 'nullable|max:250'],
+                    'coins' => ['label' => 'Coins a year', 'help' => 'For one firewall for 12 months. Empty: partners cannot turn it on yet', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:1000000'],
+                    'offered' => ['label' => 'Offered', 'help' => 'Firewalls can start the 30-day trial', 'type' => 'bool'],
+                ],
+            ],
+            'subscriptions' => [
+                'model' => Models\PluginSubscription::class, 'area' => 'plugins.subscriptions', 'group' => 'Plugins',
+                'title' => 'Subscriptions', 'readonly' => true,
+                'intro' => 'Each plugin on each firewall: on its 30-day trial, turned on, or ended.',
+                'with' => ['plugin', 'firewall.organisation', 'partner'], 'order' => ['ends_on', 'asc'],
+                'filters' => ['trial' => ['label' => 'Kind', 'options' => ['1' => 'Trial', '0' => 'Turned on']]],
+                'columns' => [
+                    ['plugin.name', 'Plugin', 'strong'], ['firewall.hostname', 'Firewall', 'strong', 'sub' => 'firewall.uid'], ['firewall.organisation.name', 'Organisation'],
+                    ['partner.name', 'Turned on by'], ['ends_on', 'Last day', 'date'],
+                    ['standing', 'State', 'pill', 'map' => ['trial' => ['Trial', 'warn'], 'active' => ['On', 'ok'], 'ended' => ['Ended', 'bad']]],
+                ],
+                'actions' => ['plugin'],
+            ],
+            'coins' => [
+                'model' => Models\CoinEntry::class, 'area' => 'plugins.coins', 'group' => 'Plugins',
+                'title' => 'Coins', 'single' => 'coins', 'addonly' => true,
+                'intro' => 'Coins partners bought and used. A line is never changed: put a mistake right with another one.',
+                'with' => ['partner', 'user'], 'order' => ['id', 'desc'], 'search' => ['reference'],
+                'filters' => ['kind' => ['label' => 'Kind', 'options' => ['bought' => 'Bought', 'spent' => 'Used', 'corrected' => 'Corrected']]],
+                'columns' => [
+                    ['created_at', 'Time', 'datetime'], ['partner.name', 'Partner', 'strong'],
+                    ['kind', 'Kind', 'pill', 'map' => ['bought' => ['Bought', 'ok'], 'spent' => ['Used', 'blue'], 'corrected' => ['Corrected', 'warn']]],
+                    ['amount', 'Coins', 'count'], ['reference', 'For', 'wrap'], ['user.name', 'By'],
+                ],
+                'fields' => [
+                    'partner_id' => ['label' => 'Partner', 'type' => 'belongs', 'model' => Models\Partner::class, 'rules' => 'required'],
+                    'amount' => ['label' => 'Coins', 'help' => 'A number below 0 takes coins back', 'type' => 'number', 'rules' => 'required|integer|min:-1000000|max:1000000'],
+                    'reference' => ['label' => 'Reference', 'help' => 'The invoice, or why; the partner sees it', 'rules' => 'nullable|max:120'],
+                ],
+            ],
+
             // Customers
             'organisations' => [
                 'model' => Models\Organisation::class, 'area' => 'customers.organisations', 'group' => 'Customers',
@@ -174,7 +223,7 @@ class Resources
                 ],
                 'columns' => [
                     ['name', 'Partner', 'strong', 'sub' => 'email'], ['tier', 'Level', 'pill', 'map' => $blue($tiers)],
-                    ['earned', 'Earned', 'pill', 'map' => $blue($tiers)], ['city', 'City'], ['organisations_count', 'Customers', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes], ['logo_state', 'Logo', 'pill', 'map' => ['none' => ['None', 'nt'], 'shown' => ['Shown', 'ok'], 'new' => ['New one waiting', 'warn']]],
+                    ['earned', 'Earned', 'pill', 'map' => $blue($tiers)], ['city', 'City'], ['organisations_count', 'Customers', 'count'], ['coins_balance', 'Coins', 'count'], ['listed', 'In locator', 'pill', 'map' => $yes], ['logo_state', 'Logo', 'pill', 'map' => ['none' => ['None', 'nt'], 'shown' => ['Shown', 'ok'], 'new' => ['New one waiting', 'warn']]],
                     ['status', 'Status', 'pill', 'map' => ['active' => ['Active', 'ok'], 'suspended' => ['Suspended', 'nt']]],
                 ],
                 'fields' => [
@@ -361,7 +410,7 @@ class Resources
     {
         $r = static::all()[$slug] ?? abort(404);
 
-        return $r + ['slug' => $slug, 'readonly' => false, 'noadd' => false, 'facts' => [], 'with' => [], 'counts' => [], 'filters' => [], 'fields' => [], 'actions' => [], 'search' => []];
+        return $r + ['slug' => $slug, 'readonly' => false, 'noadd' => false, 'addonly' => false, 'facts' => [], 'with' => [], 'counts' => [], 'filters' => [], 'fields' => [], 'actions' => [], 'search' => []];
     }
 
     // Values worked out from a row rather than read from a column.
@@ -369,6 +418,8 @@ class Resources
     {
         return match ($key) {
             'state' => method_exists($row, 'checkState') ? $row->checkState() : data_get($row, 'state'),
+            'standing' => $row instanceof Models\PluginSubscription ? $row->standing() : null,
+            'coins_balance' => Models\CoinEntry::balance($row->id),
             'licence_state' => ! $row->unlicensed() ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',
             'earned' => $row instanceof Models\Partner ? \App\Support\PartnerLevels::earned($row)['level'] : null,

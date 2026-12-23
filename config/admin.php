@@ -21,6 +21,11 @@ return [
             ['title' => 'Trials', 'slug' => 'trials', 'area' => 'firewalls.trials'],
             ['title' => 'Public names', 'slug' => 'public-names', 'area' => 'firewalls.names'],
         ]],
+        ['title' => 'Plugins', 'icon' => 'plug', 'items' => [
+            ['title' => 'Plugins', 'slug' => 'plugins', 'area' => 'plugins.plugins'],
+            ['title' => 'Subscriptions', 'slug' => 'subscriptions', 'area' => 'plugins.subscriptions'],
+            ['title' => 'Coins', 'slug' => 'coins', 'area' => 'plugins.coins'],
+        ]],
         ['title' => 'Customers', 'icon' => 'building', 'items' => [
             ['title' => 'Organisations', 'slug' => 'organisations', 'area' => 'customers.organisations'],
             ['title' => 'Contacts', 'slug' => 'contacts', 'area' => 'customers.contacts'],
@@ -60,6 +65,11 @@ return [
             'firewalls.activations' => 'Activations',
             'firewalls.trials' => 'Trials',
             'firewalls.names' => 'Public names',
+        ],
+        'Plugins' => [
+            'plugins.plugins' => 'Plugins',
+            'plugins.subscriptions' => 'Subscriptions',
+            'plugins.coins' => 'Coins',
         ],
         'Customers' => [
             'customers.organisations' => 'Organisations',

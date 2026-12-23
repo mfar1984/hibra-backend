@@ -80,6 +80,8 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
         Route::post('partners/{partner}/logo/approve', [ActionController::class, 'logoApprove'])->name('act.logo.approve');
         Route::post('partners/{partner}/logo/reject', [ActionController::class, 'logoReject'])->name('act.logo.reject');
         Route::get('partners/applications/{application}/logo', [ActionController::class, 'appLogo'])->name('act.applogo');
+        Route::post('subscriptions/{subscription}/give', [ActionController::class, 'pluginGive'])->name('act.plugin.give');
+        Route::post('subscriptions/{subscription}/end', [ActionController::class, 'pluginEnd'])->name('act.plugin.end');
         Route::post('threats/shared/prune', [ActionController::class, 'prune'])->name('act.prune');
 
         $slugs = array_keys(\App\Admin\Resources::all());
@@ -122,6 +124,8 @@ Route::name('portal.')->middleware('portal.open')->group(function () {
         Route::post('licences/new-key', 'newKey')->middleware('throttle:10,1')->name('licences.new');
         Route::post('licences/add', 'addLicence')->middleware('throttle:10,1')->name('licences.add');
         Route::post('licences/{licence}/renew', 'renew')->name('licences.renew')->middleware('throttle:20,1');
+        Route::get('plugins', 'plugins')->name('plugins');
+        Route::post('plugins', 'turnOnPlugin')->middleware('throttle:20,1');
         Route::get('kit', 'kit')->name('kit');
         Route::get('kit/{asset}', 'kitDownload')->name('kit.download');
         Route::get('downloads', 'downloads')->name('downloads');

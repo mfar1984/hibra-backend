@@ -9,6 +9,7 @@ use App\Models\Licence;
 use App\Models\Setting;
 use App\Support\Licences;
 use App\Support\LicenceSigner;
+use App\Support\Plugins;
 use App\Support\PublicNames;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,9 @@ class ActivationController extends Controller
         'fingerprint' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
         'public_name' => ['nullable', 'boolean'],
         'daily' => ['nullable', 'boolean'],
+        // The plugins installed on it: one it never had starts its trial.
+        'plugins' => ['nullable', 'array', 'max:40'],
+        'plugins.*' => ['string', 'max:40', 'regex:/^[a-z0-9-]+$/'],
     ];
 
     public function store(Request $request)
@@ -133,7 +137,7 @@ class ActivationController extends Controller
             'model' => $licence->model, 'organisation' => $licence->organisation?->name,
             'starts_on' => $licence->starts_on->toDateString(), 'ends_on' => $licence->ends_on->toDateString(),
             'issued_at' => now()->toIso8601String(),
-        ]) + $this->publicName($request, $data, $firewall));
+        ] + Plugins::claims($firewall)) + $this->publicName($request, $data, $firewall));
     }
 
     // A registered key with no licence on it: the firewall runs the trial under its key, and
@@ -150,7 +154,7 @@ class ActivationController extends Controller
         return response()->json(['result' => 'trial'] + LicenceSigner::sign([
             'kind' => 'trial', 'key' => $licence->key, 'uid' => $firewall->uid, 'organisation' => $licence->organisation?->name,
             'ends_on' => $firewall->trial_ends_at->toDateString(), 'issued_at' => now()->toIso8601String(),
-        ]));
+        ] + Plugins::claims($firewall)));
     }
 
     // No key: the 30-day trial, once for each firewall. Asking again answers with the same end.
@@ -168,7 +172,7 @@ class ActivationController extends Controller
         return response()->json(['result' => 'trial'] + LicenceSigner::sign([
             'kind' => 'trial', 'uid' => $firewall->uid,
             'ends_on' => $firewall->trial_ends_at->toDateString(), 'issued_at' => now()->toIso8601String(),
-        ]));
+        ] + Plugins::claims($firewall)));
     }
 
     /** @return array{0: Firewall, 1: ?string} the firewall, and what changed worth keeping */
@@ -200,6 +204,7 @@ class ActivationController extends Controller
         $f->fill(array_filter([
             'hostname' => $data['hostname'] ?? null, 'model' => $data['model'] ?? null, 'version' => $data['version'] ?? null,
         ]) + ['last_ip' => $request->ip(), 'last_seen_at' => now()])->save();
+        Plugins::sync($f, $data['plugins'] ?? []);
 
         return [$f, $changed];
     }

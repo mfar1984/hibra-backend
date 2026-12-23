@@ -171,6 +171,26 @@ class ActionController extends Controller
         return back()->with('ok', 'Licence '.$licence->key.' renewed: it '.\App\Support\Licences::endsText($licence).'. The firewall sees it at its next daily check.');
     }
 
+    // HibraOS itself turns a plugin on for longer; no partner's coins are taken.
+    public function pluginGive(Request $request, \App\Models\PluginSubscription $subscription)
+    {
+        $this->can($request, 'subscriptions', 'E');
+        $months = (int) $request->validate(['months' => 'required|in:1,12,24,36'])['months'];
+        $s = \Illuminate\Support\Facades\DB::transaction(fn () => \App\Support\Plugins::extend($subscription->firewall, $subscription->plugin, $months));
+        Audit::record('Turned on', 'plugins.subscriptions', $s->plugin->name.' on '.ResourceController::label($s->firewall).' by '.$months.' months, to '.$s->ends_on->shownDate().', without coins');
+
+        return back()->with('ok', $s->plugin->name.' is on until '.$s->ends_on->shownDate().'. The firewall sees it at its next daily check.');
+    }
+
+    public function pluginEnd(Request $request, \App\Models\PluginSubscription $subscription)
+    {
+        $this->can($request, 'subscriptions', 'E');
+        $subscription->update(['ends_on' => now()->subDay()->startOfDay()]);
+        Audit::record('Ended', 'plugins.subscriptions', $subscription->plugin->name.' on '.ResourceController::label($subscription->firewall));
+
+        return back()->with('ok', $subscription->plugin->name.' has ended. The firewall turns it off at its next daily check. To give coins back, add them under Coins.');
+    }
+
     public function clearCopy(Request $request, Firewall $firewall)
     {
         $this->can($request, 'firewalls', 'E');

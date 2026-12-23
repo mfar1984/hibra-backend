@@ -85,6 +85,9 @@ class ResourceController extends Controller
         abort_if($r['noadd'], 404);
         $row = new $r['model'];
         $this->fill($request, $r, $row);
+        if ($slug === 'coins') {
+            return $this->storeCoins($request, $row);
+        }
         if ($slug === 'licences') {
             $row->key = \App\Models\Licence::newKey();
         }
@@ -94,11 +97,24 @@ class ResourceController extends Controller
         return redirect()->route('admin.r.index', $slug)->with('ok', ucfirst($r['single']).' added.');
     }
 
+    // Coins go through Plugins::coins, which keeps a balance from falling below nothing.
+    private function storeCoins(Request $request, \App\Models\CoinEntry $row)
+    {
+        try {
+            \App\Support\Plugins::coins($row->partner, (int) $row->amount, $row->reference, $request->user()->id);
+        } catch (\DomainException $e) {
+            return back()->withInput()->withErrors(['amount' => $e->getMessage()]);
+        }
+        Audit::record($row->amount > 0 ? 'Added' : 'Took back', 'plugins.coins', abs($row->amount).' coins, partner '.$row->partner->name.($row->reference ? ' ('.$row->reference.')' : ''));
+
+        return redirect()->route('admin.r.index', 'coins')->with('ok', $row->partner->name.' now has '.number_format(\App\Models\CoinEntry::balance($row->partner_id)).' coins.');
+    }
+
     public function edit(Request $request, string $slug, int $id)
     {
         $r = Resources::get($slug);
         $this->can($request, $r, 'V');
-        abort_if($r['readonly'], 404);
+        abort_if($r['readonly'] || $r['addonly'], 404);
 
         return view('admin.resource.form', ['r' => $r, 'row' => $r['model']::findOrFail($id), 'options' => $this->options($r)]);
     }
@@ -107,6 +123,7 @@ class ResourceController extends Controller
     {
         $r = Resources::get($slug);
         $this->can($request, $r, 'E');
+        abort_if($r['addonly'], 404);
         $row = $r['model']::findOrFail($id);
         $this->fill($request, $r, $row);
         $dirty = array_keys($row->getDirty());
@@ -123,7 +140,7 @@ class ResourceController extends Controller
     {
         $r = Resources::get($slug);
         $this->can($request, $r, 'D');
-        abort_if($r['readonly'], 404);
+        abort_if($r['readonly'] || $r['addonly'], 404);
         $row = $r['model']::findOrFail($id);
         if (! empty($row->file_path)) {
             Storage::disk('local')->delete($row->file_path);

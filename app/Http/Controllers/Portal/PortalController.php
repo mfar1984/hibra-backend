@@ -3,17 +3,21 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\CoinEntry;
 use App\Models\Download;
 use App\Models\Firewall;
 use App\Models\Licence;
 use App\Models\MarketingAsset;
 use App\Models\Organisation;
 use App\Models\Partner;
+use App\Models\Plugin;
+use App\Models\PluginSubscription;
 use App\Models\Release;
 use App\Models\Setting;
 use App\Support\Audit;
 use App\Support\PartnerLevels;
 use App\Support\Licences;
+use App\Support\Plugins;
 use App\Support\Policy;
 use App\Support\Registrations;
 use Illuminate\Http\Request;
@@ -229,6 +233,48 @@ class PortalController extends Controller
 
             return redirect()->route('portal.licences')->with('ok', 'Added: '.$to->key.' '.Licences::endsText($to).'. The firewall sees it at its next daily check, or when you press Check now on it.');
         });
+    }
+
+    // Plugins on the firewalls this account may see, and for a partner its coins. A customer is
+    // shown no coins and no price.
+    public function plugins()
+    {
+        $p = $this->partner();
+        $fw = $this->firewalls()->orderBy('hostname')->get();
+
+        return view('portal.plugins', [
+            'partner' => $p,
+            'rows' => PluginSubscription::with(['plugin', 'firewall.organisation'])->whereIn('firewall_id', $fw->pluck('id'))->orderBy('ends_on')->paginate(25),
+            'firewalls' => $fw,
+            'offered' => $p ? Plugin::where('offered', true)->whereNotNull('coins')->orderBy('name')->get() : collect(),
+            'months' => self::MONTHS,
+            'balance' => $p ? CoinEntry::balance($p) : 0,
+            'entries' => $p ? CoinEntry::where('partner_id', $p->id)->orderByDesc('id')->limit(20)->get() : collect(),
+            'once' => $p ? (string) \Illuminate\Support\Str::uuid() : null,
+        ]);
+    }
+
+    public function turnOnPlugin(Request $request)
+    {
+        $this->mustBePartner();
+        $data = $request->validate([
+            'firewall_id' => 'required|integer', 'plugin_id' => 'required|integer|exists:plugins,id',
+            'months' => ['required', Rule::in(array_keys(self::MONTHS))], 'once' => 'required|uuid',
+        ]);
+        $f = $this->firewalls()->findOrFail($data['firewall_id']);
+        $plugin = Plugin::findOrFail($data['plugin_id']);
+        // The same form sent twice (a double press, Back) takes the coins once.
+        if (! \Illuminate\Support\Facades\Cache::add('plugin-once|'.$this->me()->id.'|'.$data['once'], 1, now()->addDay())) {
+            return redirect()->route('portal.plugins')->with('warn', 'This was sent already. The list shows where it stands.');
+        }
+        try {
+            $s = Plugins::buy($this->partner(), $f, $plugin, (int) $data['months'], $this->me()->id);
+        } catch (\DomainException $e) {
+            return redirect()->route('portal.plugins')->withInput()->with('err', $e->getMessage());
+        }
+        Audit::record('Turned on', 'portal.plugins', $plugin->name.' on '.($f->hostname ?: $f->uid).' to '.$s->ends_on->shownDate().' by partner '.$this->partner()->name);
+
+        return redirect()->route('portal.plugins')->with('ok', $plugin->name.' is on for '.($f->hostname ?: $f->uid).' until '.$s->ends_on->shownDate().'. The firewall sees it at its next daily check, or when Check now is pressed on it.');
     }
 
     public function kit()
