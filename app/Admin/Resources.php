@@ -132,7 +132,7 @@ class Resources
                     'name' => ['label' => 'Name', 'rules' => 'required|max:80'],
                     'slug' => ['label' => 'ID', 'help' => 'The name the firewall knows it by; do not change it once firewalls have it', 'type' => 'mono', 'rules' => ['required', 'max:40', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/', 'unique:plugins,slug,{id}']],
                     'about' => ['label' => 'In one line', 'rules' => 'nullable|max:250'],
-                    'coins' => ['label' => 'Coins a year', 'help' => 'For one firewall for 12 months. Empty: partners cannot turn it on yet', 'type' => 'number', 'rules' => 'nullable|integer|min:0|max:1000000'],
+                    'coins' => ['label' => 'Coins a year', 'help' => 'For one firewall for 12 months. An offered plugin needs one; 0 makes it free', 'type' => 'number', 'rules' => 'nullable|required_if_accepted:offered|integer|min:0|max:1000000'],
                     'offered' => ['label' => 'Offered', 'help' => 'Firewalls can start the 30-day trial', 'type' => 'bool'],
                 ],
             ],

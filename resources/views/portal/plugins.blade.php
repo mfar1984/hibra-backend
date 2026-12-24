@@ -5,13 +5,19 @@
 @php $marks = ['trial' => ['Trial', 'warn'], 'active' => ['On', 'ok'], 'ended' => ['Ended', 'bad']]; @endphp
 <div class="scroll">
 <table>
-    <thead><tr><th>Plugin</th><th>Firewall</th>@if ($partner)<th>Customer</th>@endif<th>Last day</th><th>State</th></tr></thead>
+    <thead><tr><th>Plugin</th><th>Firewall</th>@if ($partner)<th>Customer</th>@endif<th>Last day</th><th>State</th>@if ($partner)<th></th>@endif</tr></thead>
     <tbody>
     @forelse ($rows as $s)
         <tr><td>{{ $s->plugin->name }}</td><td>{{ $s->firewall->hostname ?: $s->firewall->uid }}</td>@if ($partner)<td>{{ $s->firewall->organisation?->name }}</td>@endif
-            <td>{{ $s->ends_on->shownDate() }}</td><td><span class="pill {{ $marks[$s->standing()][1] }}">{{ $marks[$s->standing()][0] }}</span></td></tr>
+            <td>{{ $s->ends_on->shownDate() }}</td><td><span class="pill {{ $marks[$s->standing()][1] }}">{{ $marks[$s->standing()][0] }}</span></td>
+            @if ($partner)<td>@if ($s->plugin->offered && $s->plugin->coins !== null)
+                <form method="post" action="{{ route('portal.plugins') }}" class="inline" data-confirm="{{ $s->trial || $s->ended() ? 'Turn' : 'Keep' }} {{ $s->plugin->name }} on for {{ $s->firewall->hostname ?: $s->firewall->uid }}? The coins of the length you chose are taken at once.">@csrf
+                    <input type="hidden" name="once" value="{{ $once }}"><input type="hidden" name="firewall_id" value="{{ $s->firewall_id }}"><input type="hidden" name="plugin_id" value="{{ $s->plugin_id }}">
+                    <select name="months" class="sm" aria-label="Length">@foreach ($months as $m => $t)<option value="{{ $m }}">{{ $t }}, {{ number_format(\App\Support\Plugins::cost($s->plugin, $m)) }} coins</option>@endforeach</select>
+                    <button class="ghost sm">{{ $s->trial || $s->ended() ? 'Turn on' : 'Add time' }}</button>
+                </form>@else<span style="color:#8a9bab">No price yet</span>@endif</td>@endif</tr>
     @empty
-        <tr><td colspan="5" class="empty">No plugins yet. One shows here once it is installed on a firewall.</td></tr>
+        <tr><td colspan="6" class="empty">No plugins yet. One shows here once it is installed on a firewall.</td></tr>
     @endforelse
     </tbody>
 </table>
@@ -20,7 +26,7 @@
 @if ($partner)
 <form method="post" action="{{ route('portal.plugins') }}" data-confirm="Turn this plugin on? The coins are taken at once.">
     @csrf
-    <h3 class="set-h">Turn on a plugin<small>You have {{ number_format($balance) }} {{ \Illuminate\Support\Str::plural('coin', $balance) }}. Time is added after the last day, so no day of a trial is lost.</small></h3>
+    <h3 class="set-h">Turn on a plugin a firewall does not have yet<small>You have {{ number_format($balance) }} {{ \Illuminate\Support\Str::plural('coin', $balance) }}. Time is added after the last day, so no day of a trial is lost.</small></h3>
     @if ($offered->isEmpty())
         <p class="empty">No plugin has a price in coins yet, so none can be turned on from here. Ask the partner team.</p>
     @elseif ($firewalls->isEmpty())

@@ -274,7 +274,7 @@ class PortalController extends Controller
         }
         Audit::record('Turned on', 'portal.plugins', $plugin->name.' on '.($f->hostname ?: $f->uid).' to '.$s->ends_on->shownDate().' by partner '.$this->partner()->name);
 
-        return redirect()->route('portal.plugins')->with('ok', $plugin->name.' is on for '.($f->hostname ?: $f->uid).' until '.$s->ends_on->shownDate().'. The firewall sees it at its next daily check, or when Check now is pressed on it.');
+        return redirect()->route('portal.plugins')->with('ok', $plugin->name.' is on for '.($f->hostname ?: $f->uid).' until '.$s->ends_on->shownDate().'. The firewall sees it at its next daily check, or at once when its admin presses Check for more under System > Plugins.');
     }
 
     public function kit()
