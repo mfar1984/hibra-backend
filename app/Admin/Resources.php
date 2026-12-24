@@ -419,6 +419,8 @@ class Resources
         return match ($key) {
             'state' => method_exists($row, 'checkState') ? $row->checkState() : data_get($row, 'state'),
             'standing' => $row instanceof Models\PluginSubscription ? $row->standing() : null,
+            // Turned on by a partner with coins, or by us in the admin; a trial by nobody.
+            'partner.name' => data_get($row, 'partner.name') ?? ($row instanceof Models\PluginSubscription && ! $row->trial ? 'HibraOS admin' : null),
             'coins_balance' => Models\CoinEntry::balance($row->id),
             'licence_state' => ! $row->unlicensed() ? 'licensed' : ($row->trial_ends_at ? ($row->trial_ends_at->isFuture() ? 'trial' : 'ended') : 'none'),
             'trial_left' => $row->trial_ends_at?->isFuture() ? max(1, (int) ceil(now()->diffInDays($row->trial_ends_at))).' days' : 'Ended',

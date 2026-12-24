@@ -23,7 +23,7 @@
     </tbody>
 </table>
 </div>
-@include('admin.partials.pager', ['paginator' => $rows])
+@if ($rows->total())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
 @if (! $partner)
 @if ($own->isNotEmpty())
 <form method="post" action="{{ route('portal.licences.add') }}">

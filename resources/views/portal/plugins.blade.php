@@ -16,13 +16,13 @@
     </tbody>
 </table>
 </div>
-@include('admin.partials.pager', ['paginator' => $rows])
+@if ($rows->total())<div class="pager">{{ $rows->links('admin.partials.pager') }}</div>@endif
 @if ($partner)
 <form method="post" action="{{ route('portal.plugins') }}" data-confirm="Turn this plugin on? The coins are taken at once.">
     @csrf
     <h3 class="set-h">Turn on a plugin<small>You have {{ number_format($balance) }} {{ \Illuminate\Support\Str::plural('coin', $balance) }}. Time is added after the last day, so no day of a trial is lost.</small></h3>
     @if ($offered->isEmpty())
-        <p class="empty">No plugin can be turned on yet.</p>
+        <p class="empty">No plugin has a price in coins yet, so none can be turned on from here. Ask the partner team.</p>
     @elseif ($firewalls->isEmpty())
         <p class="empty">You have no customer with a firewall yet.</p>
     @else
